@@ -12,7 +12,7 @@
   if (global.byMDviewer?.initialized) return;
 
   // ===== METADATA =====
-  byMDviewer.VERSION = "3.6"; // 2026-11-26
+  byMDviewer.VERSION = "3.7"; // 2026-12-01
   // Mirrored helpers are checked by code.view/.github/scripts/check-family.mjs.
   const componentName = "MD.view";
   const themeFile = "md";
