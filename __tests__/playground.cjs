@@ -78,8 +78,10 @@ test("MD playground loads, updates, and copies a starter", { timeout: 30000 }, a
   const preview = page.frameLocator("#preview-frame").locator(".byMDdocument");
   await preview.locator(".byMDparagraph").first().waitFor();
   const copy = preview.locator(".byVIEWcopy");
-  await page.locator("#latest-release").focus();
+  // Keep keyboard focus in the host without scrolling the iframe away from the pointer.
+  await page.locator("#latest-release").evaluate((link) => link.focus({ preventScroll: true }));
   await copy.hover();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "latest-release");
   await page.keyboard.down("Shift");
   assert.equal(await copy.innerText(), "Copy MD");
   await page.keyboard.up("Shift");
@@ -149,12 +151,12 @@ test("MD playground loads, updates, and copies a starter", { timeout: 30000 }, a
   await sizeField.press("Tab");
   const increase = preview.getByRole("button", { name: "Increase text size" });
   await preview.locator(".byVIEWfontSize:disabled").filter({ hasText: "A+" }).waitFor();
-  await preview.getByRole("button", { name: "Decrease text size" }).click();
+  await preview.getByRole("button", { name: "Decrease text size" }).press("Enter");
   await page.locator("#preview-leading").click();
   await page.locator("#preview-leading").pressSequentially("1.7");
   await page.locator("#preview-leading").press("Tab");
   assert.equal(await increase.isEnabled(), true);
-  await preview.getByRole("button", { name: "Reset text size" }).click();
+  await preview.getByRole("button", { name: "Reset text size" }).press("Enter");
   await preview.locator(".byVIEWfontSize:disabled").filter({ hasText: "A+" }).waitFor();
   await sizeField.click();
   await sizeField.press("ControlOrMeta+a");
