@@ -450,66 +450,66 @@ await view.ready;
 import { defineElement } from "@byuwur/md.view/element";
 import "@byuwur/md.view/style.css";
 
-defineElement();
-const element = document.createElement("by-md-view");
+const MDview = defineElement();
+const element = new MDview();
 element.value = "# Example";
 document.body.append(element);</textarea
             >
             <textarea id="example-react" data-language="jsx">
 import React from "react";
-import MDView from "@byuwur/md.view/react";
+import MDview from "@byuwur/md.view/react";
 import "@byuwur/md.view/style.css";
 
 export default function App() {
   const value = "# Example";
-  return <MDView value={value} />;
+  return <MDview value={value} />;
 }</textarea
             >
             <textarea id="example-preact" data-language="jsx">
 import React from "react";
-import MDView from "@byuwur/md.view/react";
+import MDview from "@byuwur/md.view/react";
 import "@byuwur/md.view/style.css";
 
 export function App() {
   const value = "# Example";
-  return <MDView value={value} />;
+  return <MDview value={value} />;
 }
 
 export default App;</textarea
             >
             <textarea id="example-vue" data-language="html">
 &lt;script setup>
-import MDView from "@byuwur/md.view/vue";
+import MDview from "@byuwur/md.view/vue";
 import "@byuwur/md.view/style.css";
 
 const value = "# Example";
 &lt;/script>
 
 <template>
-  <MDView :value="value" />
+  <MDview :value="value" />
 </template></textarea
             >
             <textarea id="example-svelte" data-language="html">
 &lt;script>
-  import MDView from "@byuwur/md.view/svelte";
+  import MDview from "@byuwur/md.view/svelte";
   import "@byuwur/md.view/style.css";
 
   const value = "# Example";
 &lt;/script>
 
-<MDView {value} /></textarea
+<MDview {value} /></textarea
             >
             <textarea id="example-angular" data-language="typescript">
 import { Component } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
-import MDView from "@byuwur/md.view/angular";
+import MDview from "@byuwur/md.view/angular";
 import "@byuwur/md.view/style.css";
 
 @Component({
   selector: "app-root",
   standalone: true,
-  imports: [MDView],
-  template: '<by-md-view [value]="value" />'
+  imports: [MDview],
+  template: '<MDview [value]="value" />'
 })
 class App {
   value = "# Example";
@@ -518,37 +518,36 @@ class App {
 bootstrapApplication(App).catch(console.error);</textarea
             >
             <textarea id="example-solid" data-language="jsx">
-import MDView from "@byuwur/md.view/solid";
+import MDview from "@byuwur/md.view/solid";
 import "@byuwur/md.view/style.css";
 
 export default function App() {
   const value = "# Example";
-  return <MDView value={value} />;
+  return <MDview value={value} />;
 }</textarea
             >
             <textarea id="example-next" data-language="jsx">
 "use client";
 
 import React from "react";
-import MDView from "@byuwur/md.view/react";
+import MDview from "@byuwur/md.view/react";
 import "@byuwur/md.view/style.css";
 
 export default function App() {
   const value = "# Example";
-  return <MDView value={value} />;
+  return <MDview value={value} />;
 }</textarea
             >
             <textarea id="example-astro" data-language="html">
 ---
+import { MDview } from "@byuwur/md.view/element";
 import "@byuwur/md.view/style.css";
 ---
 
-<by-md-view></by-md-view>
+<MDview value={"# Example"} />
 &lt;script>
   import { defineElement } from "@byuwur/md.view/element";
   defineElement();
-  const element = document.querySelector("by-md-view");
-  if (element) element.value = "# Example";
 &lt;/script></textarea
             >
           </template>

@@ -7,8 +7,8 @@ export type Props = ViewProps & Omit<HTMLAttributes, keyof ViewProps | "innerHTM
 
 type ViewComponent = new () => ComponentPublicInstance<Props> & { readonly instance: Instance | undefined };
 
-const View: ViewComponent = defineComponent({
-  name: "ByMdView",
+const MDview: ViewComponent = defineComponent({
+  name: "MDview",
   props: ["value", "options"],
   emits: ["ready", "error"],
   setup(props, { emit, expose }) {
@@ -31,4 +31,4 @@ const View: ViewComponent = defineComponent({
   }
 }) as unknown as ViewComponent;
 
-export default View;
+export default MDview;

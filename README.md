@@ -77,12 +77,12 @@ await view.ready;
 
 ```jsx
 import React from "react";
-import MDView from "@byuwur/md.view/react";
+import MDview from "@byuwur/md.view/react";
 import "@byuwur/md.view/style.css";
 
 export default function App() {
   const value = "# Example";
-  return <MDView value={value} />;
+  return <MDview value={value} />;
 }
 ```
 
@@ -96,14 +96,14 @@ export default function App() {
 ```typescript
 import { Component } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
-import MDView from "@byuwur/md.view/angular";
+import MDview from "@byuwur/md.view/angular";
 import "@byuwur/md.view/style.css";
 
 @Component({
   selector: "app-root",
   standalone: true,
-  imports: [MDView],
-  template: '<by-md-view [value]="value" />'
+  imports: [MDview],
+  template: '<MDview [value]="value" />'
 })
 class App {
   value = "# Example";
@@ -121,14 +121,14 @@ bootstrapApplication(App).catch(console.error);
 
 ```vue
 <script setup>
-import MDView from "@byuwur/md.view/vue";
+import MDview from "@byuwur/md.view/vue";
 import "@byuwur/md.view/style.css";
 
 const value = "# Example";
 </script>
 
 <template>
-  <MDView :value="value" />
+  <MDview :value="value" />
 </template>
 ```
 
@@ -141,13 +141,13 @@ const value = "# Example";
 
 ```svelte
 <script>
-  import MDView from "@byuwur/md.view/svelte";
+  import MDview from "@byuwur/md.view/svelte";
   import "@byuwur/md.view/style.css";
 
   const value = "# Example";
 </script>
 
-<MDView {value} />
+<MDview {value} />
 ```
 
 </details>
@@ -158,12 +158,12 @@ const value = "# Example";
 `src/App.jsx`
 
 ```jsx
-import MDView from "@byuwur/md.view/solid";
+import MDview from "@byuwur/md.view/solid";
 import "@byuwur/md.view/style.css";
 
 export default function App() {
   const value = "# Example";
-  return <MDView value={value} />;
+  return <MDview value={value} />;
 }
 ```
 
@@ -178,12 +178,12 @@ Use a Preact project with `@preact/preset-vite`, which aliases React to `preact/
 
 ```jsx
 import React from "react";
-import MDView from "@byuwur/md.view/react";
+import MDview from "@byuwur/md.view/react";
 import "@byuwur/md.view/style.css";
 
 export function App() {
   const value = "# Example";
-  return <MDView value={value} />;
+  return <MDview value={value} />;
 }
 
 export default App;
@@ -200,12 +200,12 @@ export default App;
 "use client";
 
 import React from "react";
-import MDView from "@byuwur/md.view/react";
+import MDview from "@byuwur/md.view/react";
 import "@byuwur/md.view/style.css";
 
 export default function App() {
   const value = "# Example";
-  return <MDView value={value} />;
+  return <MDview value={value} />;
 }
 ```
 
@@ -218,14 +218,14 @@ export default function App() {
 
 ```vue
 <script setup>
-import MDView from "@byuwur/md.view/vue";
+import MDview from "@byuwur/md.view/vue";
 import "@byuwur/md.view/style.css";
 
 const value = "# Example";
 </script>
 
 <template>
-  <MDView :value="value" />
+  <MDview :value="value" />
 </template>
 ```
 
@@ -238,13 +238,13 @@ const value = "# Example";
 
 ```svelte
 <script>
-  import MDView from "@byuwur/md.view/svelte";
+  import MDview from "@byuwur/md.view/svelte";
   import "@byuwur/md.view/style.css";
 
   const value = "# Example";
 </script>
 
-<MDView {value} />
+<MDview {value} />
 ```
 
 </details>
@@ -256,15 +256,14 @@ const value = "# Example";
 
 ```astro
 ---
+import { MDview } from "@byuwur/md.view/element";
 import "@byuwur/md.view/style.css";
 ---
 
-<by-md-view></by-md-view>
+<MDview value={"# Example"} />
 <script>
   import { defineElement } from "@byuwur/md.view/element";
   defineElement();
-  const element = document.querySelector("by-md-view");
-  if (element) element.value = "# Example";
 </script>
 ```
 
@@ -273,14 +272,16 @@ import "@byuwur/md.view/style.css";
 <details>
 <summary><img src="https://cdn.jsdelivr.net/gh/webcomponents/webcomponents-icons@9e5e637a1951c1e27dd06ca7076fb28ced4e8f77/logo/logo_48x48.png" width="18" alt="" /> Web Components</summary>
 
+The native HTML tag is `<by-md-view>`. `defineElement()` registers it and returns its constructor.
+
 `src/main.js`
 
 ```javascript
 import { defineElement } from "@byuwur/md.view/element";
 import "@byuwur/md.view/style.css";
 
-defineElement();
-const element = document.createElement("by-md-view");
+const MDview = defineElement();
+const element = new MDview();
 element.value = "# Example";
 document.body.append(element);
 ```
