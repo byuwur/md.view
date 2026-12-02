@@ -17,6 +17,8 @@ Render Markdown into headings, lists, tables, tasks, links, and code blocks.
 
 ## Quick start
 
+### <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/html5/html5-original.svg" width="18" alt="" /> HTML
+
 ```html
 <link href="https://cdn.jsdelivr.net/gh/byuwur/md.view@latest/md.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/gh/byuwur/md.view@latest/md.min.js" defer></script>
@@ -40,22 +42,250 @@ Allow the script and style origins in your CSP. Authorize inline initialization 
 
 ### npm and frameworks
 
-Install with `npm install @byuwur/md.view`. Import the base stylesheet once. Add `@byuwur/md.view/themes.css` when using the optional palettes.
+In an existing project, install the package and use the file shown for your framework.
 
-```js
+```sh
+npm install @byuwur/md.view
+```
+
+The examples import the base stylesheet. Add `@byuwur/md.view/themes.css` for optional palettes. The package uses modern ES modules with top-level await. Mount it on the client. The browser uses the first loaded copy of this library’s classic global.
+
+For code highlighting, install and import `@byuwur/code.view` in the browser before mounting Markdown.
+
+<details>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/javascript/javascript-original.svg" width="18" alt="" /> Vanilla JS</summary>
+
+`src/main.js`
+
+```javascript
 import { createInstance } from "@byuwur/md.view";
 import "@byuwur/md.view/style.css";
 
-const view = createInstance(document.querySelector("#example"), "# Example");
+const host = document.createElement("div");
+document.body.append(host);
+const view = createInstance(host, "# Example");
 await view.ready;
 // Call view.update(value, options) for changes and view.destroy() on unmount.
 ```
 
-The package uses modern ES modules with top-level await. Mount it on the client. The browser uses the first loaded copy of this library?s classic global.
+</details>
 
-React, Vue, Svelte, Angular and Solid components are the default exports of `/react`, `/vue`, `/svelte`, `/angular` and `/solid`. Pass `value` and `options` on the component. Preact uses `/react` with `react` and `react-dom` aliased to `preact/compat`. For a Light DOM custom element, import `defineElement` from `/element`, call it in the browser and set the `value` property of `<by-md-view>`.
+<details>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/react/react-original.svg" width="18" alt="" /> React</summary>
 
-For code highlighting, install and import `@byuwur/code.view` in the browser before mounting Markdown.
+`src/App.jsx`
+
+```jsx
+import React from "react";
+import MDView from "@byuwur/md.view/react";
+import "@byuwur/md.view/style.css";
+
+export default function App() {
+  const value = "# Example";
+  return <MDView value={value} />;
+}
+```
+
+</details>
+
+<details>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/angular/angular-original.svg" width="18" alt="" /> Angular</summary>
+
+`src/main.ts`
+
+```typescript
+import { Component } from "@angular/core";
+import { bootstrapApplication } from "@angular/platform-browser";
+import MDView from "@byuwur/md.view/angular";
+import "@byuwur/md.view/style.css";
+
+@Component({
+  selector: "app-root",
+  standalone: true,
+  imports: [MDView],
+  template: '<by-md-view [value]="value" />'
+})
+class App {
+  value = "# Example";
+}
+
+bootstrapApplication(App).catch(console.error);
+```
+
+</details>
+
+<details>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/vuejs/vuejs-original.svg" width="18" alt="" /> Vue</summary>
+
+`src/App.vue`
+
+```vue
+<script setup>
+import MDView from "@byuwur/md.view/vue";
+import "@byuwur/md.view/style.css";
+
+const value = "# Example";
+</script>
+
+<template>
+  <MDView :value="value" />
+</template>
+```
+
+</details>
+
+<details>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/svelte/svelte-original.svg" width="18" alt="" /> Svelte</summary>
+
+`src/App.svelte`
+
+```svelte
+<script>
+  import MDView from "@byuwur/md.view/svelte";
+  import "@byuwur/md.view/style.css";
+
+  const value = "# Example";
+</script>
+
+<MDView {value} />
+```
+
+</details>
+
+<details>
+<summary><img src="https://github.com/solidjs.png?size=48" width="18" alt="" /> Solid</summary>
+
+`src/App.jsx`
+
+```jsx
+import MDView from "@byuwur/md.view/solid";
+import "@byuwur/md.view/style.css";
+
+export default function App() {
+  const value = "# Example";
+  return <MDView value={value} />;
+}
+```
+
+</details>
+
+<details>
+<summary><img src="https://cdn.jsdelivr.net/gh/preactjs/preact-www@f934b07c6929c03bc72701a9c141afdacfed481e/src/assets/app-icon.png" width="18" alt="" /> Preact</summary>
+
+Use a Preact project with `@preact/preset-vite`, which aliases React to `preact/compat`.
+
+`src/app.jsx`
+
+```jsx
+import React from "react";
+import MDView from "@byuwur/md.view/react";
+import "@byuwur/md.view/style.css";
+
+export function App() {
+  const value = "# Example";
+  return <MDView value={value} />;
+}
+
+export default App;
+```
+
+</details>
+
+<details>
+<summary><img src="https://assets.vercel.com/image/upload/v1662130559/nextjs/Icon_dark_background.png" width="18" alt="" /> Next.js</summary>
+
+`app/page.jsx`
+
+```jsx
+"use client";
+
+import React from "react";
+import MDView from "@byuwur/md.view/react";
+import "@byuwur/md.view/style.css";
+
+export default function App() {
+  const value = "# Example";
+  return <MDView value={value} />;
+}
+```
+
+</details>
+
+<details>
+<summary><img src="https://cdn.jsdelivr.net/gh/nuxt/nuxt.com@1f83e35d457732b156cc3be1a6f0c726c1496220/public/icon.png" width="18" alt="" /> Nuxt</summary>
+
+`app/app.vue`
+
+```vue
+<script setup>
+import MDView from "@byuwur/md.view/vue";
+import "@byuwur/md.view/style.css";
+
+const value = "# Example";
+</script>
+
+<template>
+  <MDView :value="value" />
+</template>
+```
+
+</details>
+
+<details>
+<summary><img src="https://cdn.jsdelivr.net/gh/sveltejs/svelte.dev@7fb7bc77f670eab419ca992eccc2b8d7b01138f6/apps/svelte.dev/static/favicon.png" width="18" alt="" /> SvelteKit</summary>
+
+`src/routes/+page.svelte`
+
+```svelte
+<script>
+  import MDView from "@byuwur/md.view/svelte";
+  import "@byuwur/md.view/style.css";
+
+  const value = "# Example";
+</script>
+
+<MDView {value} />
+```
+
+</details>
+
+<details>
+<summary><img src="https://github.com/withastro.png?size=48" width="18" alt="" /> Astro</summary>
+
+`src/pages/index.astro`
+
+```astro
+---
+import "@byuwur/md.view/style.css";
+---
+
+<by-md-view></by-md-view>
+<script>
+  import { defineElement } from "@byuwur/md.view/element";
+  defineElement();
+  const element = document.querySelector("by-md-view");
+  if (element) element.value = "# Example";
+</script>
+```
+
+</details>
+
+<details>
+<summary><img src="https://cdn.jsdelivr.net/gh/webcomponents/webcomponents-icons@9e5e637a1951c1e27dd06ca7076fb28ced4e8f77/logo/logo_48x48.png" width="18" alt="" /> Web Components</summary>
+
+`src/main.js`
+
+```javascript
+import { defineElement } from "@byuwur/md.view/element";
+import "@byuwur/md.view/style.css";
+
+defineElement();
+const element = document.createElement("by-md-view");
+element.value = "# Example";
+document.body.append(element);
+```
+
+</details>
 
 ## Try it
 
