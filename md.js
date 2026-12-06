@@ -23,7 +23,7 @@
   // CommonMark backslash escapes cover the four ASCII punctuation ranges, including the backtick at 0x60.
   const ESCAPABLE = /[!-/:-@[-\x60{-~]/;
 
-  const SAFE_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:", "ftp:", "ftps:"]);
+  const SAFE_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:", "ftp:", "ftps:", "xmpp:"]);
 
   const SAFE_IMAGE_PROTOCOLS = new Set(["http:", "https:"]);
 
@@ -788,12 +788,17 @@
       }
       if (withLinks) {
         const rest = text.slice(i),
-          url = rest.match(/^https?:\/\/[^\s<>"']+/i);
+          url = rest.match(/^(?:https?:\/\/|www\.(?=[\w.-]+\.[\w-]+))[^\s<>"']+/i);
         const previous = i > 0 ? text[i - 1] : "";
-        const email = /[\w.%+-]/.test(previous) ? null : rest.match(/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-        const value = url ? trimBareUrl(url[0]) : email?.[0];
+        // Check the character before the address as well as the domain end to avoid autolinking a suffix of a longer token.
+        const email = /[\w.%+-]/.test(previous) ? null : rest.match(/^(?:(?:mailto|xmpp):)?[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z0-9]+(?![\w-])/i);
+        const address = email?.[0];
+        const resource = /^xmpp:/i.test(address || "") ? /^\/[a-z\d@._-]+/i.exec(rest.slice(address.length))?.[0] || "" : "";
+        // Inside an open label, stop the bare URL before the bracket that starts an inline destination or reference.
+        const raw = url && (brackets.length ? url[0].split(/\](?=\(|\[)/, 1)[0] : url[0]);
+        const value = raw ? trimBareUrl(raw.replace(/&[a-z\d]+;$/i, "")) : address && address + resource;
         if (value && (email || isSafeUrl(value))) {
-          // Autolink labels are literal, rather than recursively parsed Markdown.
+          // Autolink labels keep their literal spelling.
           literal(i);
           tokens.push({
             type: "link",
@@ -801,7 +806,7 @@
             to: i + value.length,
             bodyFrom: i,
             bodyTo: i + value.length,
-            url: email ? `mailto:${value}` : value,
+            url: email ? (/^(?:mailto|xmpp):/i.test(value) ? value : `mailto:${value}`) : /^www\./i.test(value) ? `http://${value}` : value,
             auto: true,
             text: value
           });

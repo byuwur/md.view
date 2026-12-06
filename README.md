@@ -417,7 +417,7 @@ The playground pins its CODE dependency to a numbered release; documentation exa
 
 #### Links and raw HTML
 
-Links accept relative paths, anchors, and `http`, `https`, `ftp`, `ftps`, `mailto`, or `tel`. Links/images reject executable schemes including `javascript:` and `data:`.
+Links accept relative paths, anchors, and `http`, `https`, `ftp`, `ftps`, `mailto`, `tel`, or `xmpp`. Links/images reject executable schemes including `javascript:` and `data:`.
 
 Raw HTML is displayed as text. Comments and document markers such as `[//]: # "OPTIONAL:SECTION"` are hidden except inside code.
 

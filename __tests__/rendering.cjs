@@ -69,6 +69,12 @@ test("MD library", { timeout: 30000 }, async (t) => {
       assert.equal(tokens[0].to, url.length);
       assert.equal(tokens[1].text, suffix);
     }
+    const links = await page.evaluate(() => byMDviewer.parseInline("[www.example.org](./guide) [unclosed www.example.org").filter((token) => token.type === "link"));
+    assert.deepEqual(
+      links.map((token) => token.url),
+      ["./guide", "http://www.example.org"]
+    );
+    assert.equal(links[0].children[0].type, "text");
   });
 
   await t.test("keeps HTML and unsafe links inert", async () => {
