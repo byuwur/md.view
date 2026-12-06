@@ -1313,9 +1313,15 @@ import "@byuwur/md.view/style.css";
                 attributeFilter: ["data-theme", "class"]
               });
               frame.contentDocument.addEventListener("click", (event) => {
+                if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                 const anchor = event.target.closest("a[href]");
                 if (!anchor) return;
-                if (!anchor.getAttribute("href").startsWith("#") && anchor.target !== "_blank") {
+                const href = anchor.getAttribute("href");
+                if (href.startsWith("#")) {
+                  // The base URL resolves relative assets against the playground. Fragments belong to the srcdoc itself.
+                  event.preventDefault();
+                  frame.contentWindow.location.assign("about:srcdoc" + href);
+                } else if (anchor.target !== "_blank") {
                   state.previewReady = false;
                   document.getElementById("render-status").textContent = "Opening link...";
                 }

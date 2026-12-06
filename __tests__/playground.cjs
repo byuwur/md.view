@@ -200,6 +200,34 @@ test("MD playground loads, updates, and copies a starter", { timeout: 30000 }, a
   assert.notEqual(colors.middle, colors.light);
   assert.notEqual(colors.middle, colors.dark);
   assert.equal(colors.restored, colors.light);
+  await page.locator("#document-source").selectOption("features");
+  const installationLink = preview.getByRole("link", { name: "Jump to installation", exact: true });
+  await installationLink.evaluate((link) =>
+    link.addEventListener(
+      "click",
+      () => {
+        window.jumpPositions = [scrollY];
+        window.addEventListener("scroll", () => window.jumpPositions.push(scrollY));
+      },
+      { once: true }
+    )
+  );
+  await installationLink.click();
+  await page.waitForFunction(
+    () => {
+      const frame = document.getElementById("preview-frame");
+      const heading = frame.contentDocument?.querySelector("#installation:target");
+      const toolbar = frame.contentDocument?.querySelector(".byVIEWtoolbar");
+      return heading && toolbar && Math.abs(heading.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom) < 2;
+    },
+    null,
+    { timeout: 5000 }
+  );
+  assert.ok(await installationLink.evaluate(() => window.jumpPositions.some((y) => y > window.jumpPositions[0] && y < scrollY)), "The preview scrolls through intermediate positions");
+  assert.equal(await page.locator("#render-status").textContent(), "Live");
+  assert.equal(await preview.locator('img[alt="Markdown viewer sample image"]').evaluate((img) => img.src), "https://playground.test/test.png");
+  await preview.getByRole("link", { name: "Jump to the second one" }).press("Enter");
+  await preview.locator("#installation-1:target").waitFor();
   await page.locator("#markdown-source").fill("# PLAYGROUND_CORE");
   await page.locator("#render-source").click();
   await preview.filter({ hasText: "PLAYGROUND_CORE" }).waitFor();
