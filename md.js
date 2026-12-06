@@ -406,7 +406,7 @@
 
   // ===== PARSING =====
   /**
-   * Returns the amount of leading indentation, treating tabs as four spaces.
+   * Returns the indentation in columns, advancing tabs to the next four-column stop.
    * @param {string} line - Source line.
    * @return {number} Indentation width.
    */
@@ -441,6 +441,12 @@
         continue;
       }
       break;
+    }
+    // Remaining tabs keep their original column widths after a container prefix is stripped.
+    if (removed % 4 || removed > width) {
+      const indent = /^[ \t]*/.exec(line.slice(i))[0];
+      const extra = getIndent(" ".repeat(removed) + indent) - width;
+      return " ".repeat(Math.max(0, extra)) + line.slice(i + indent.length);
     }
     return line.slice(i);
   };
@@ -916,6 +922,7 @@
    * @return {RegExpMatchArray|null}
    */
   const matchFence = (line) => {
+    // A fence begins with at least three identical backticks or tildes. Capture the rest of the line as its info string.
     const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     return match && (match[1][0] !== "`" || !match[2].includes("`")) ? match : null;
   };
@@ -1498,25 +1505,31 @@
     const opening = matchFence(lines[start]);
     const marker = opening[1][0];
     const minimumLength = opening[1].length;
-    const info = opening[2].trim();
-    const language = info ? info.split(/\s+/)[0] : "";
+    const info = unescapeMarkdown(opening[2].trim());
+    const language = info.split(/[ \t]+/)[0];
     // A closing fence must use the same marker and be at least as long as the opening run.
     const closePattern = new RegExp(`^ {0,3}${marker === "`" ? "`" : "~"}{${minimumLength},}\\s*$`);
     const body = [];
     let index = start + 1;
     while (index < lines.length && !closePattern.test(lines[index])) {
-      body.push(lines[index]);
+      body.push(removeIndent(lines[index], lines[start].indexOf(opening[1])));
       index += 1;
     }
     if (index < lines.length) index += 1;
+    appendCodeBlock(parent, body, language, options);
+    return index;
+  };
+
+  /** Render literal code with the same optional presentation for fenced and indented blocks. */
+  const appendCodeBlock = (parent, body, language, options) => {
     const pre = document.createElement("pre");
     pre.className = "byMDcodeBlock";
     const code = document.createElement("code");
-    if (language && /^[\w.+#-]+$/.test(language)) {
+    if (language && !/\s/.test(language)) {
       code.classList.add(`language-${language}`);
       code.dataset.language = language;
     }
-    code.textContent = body.join("\n");
+    code.textContent = body.length ? body.join("\n") + "\n" : "";
     if (options.codeHighlighting || options.codeLineNumbers || options.codeStatusBar) {
       if (typeof global.byCODEviewer?.highlight !== "function") {
         // console.warn("MD.view: Code highlighting and code-block details require CODE.view. https://byuwur.github.io/code.view/");
@@ -1539,7 +1552,6 @@
     }
     pre.appendChild(code);
     parent.appendChild(pre);
-    return index;
   };
 
   /**
@@ -1628,6 +1640,13 @@
       // Render fenced code.
       if (matchFence(line)) {
         index = appendFencedCode(parent, lines, index, options);
+        continue;
+      }
+      if (getIndent(line) >= 4) {
+        const body = [];
+        while (index < lines.length && (!lines[index].trim() || getIndent(lines[index]) >= 4)) body.push(removeIndent(lines[index++], 4));
+        while (body.length && !body.at(-1).trim()) body.pop();
+        appendCodeBlock(parent, body, "", options);
         continue;
       }
       // Render ATX headings from H1 through H6.
