@@ -203,6 +203,29 @@
   margin-block-start: max(0px, calc((1lh - 1em) / 2));
   flex: 0 0 auto;
 }
+@media (forced-colors: none) {
+  .byMDtaskCheckbox {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--by-md-link);
+    border-radius: 0.2em;
+    background: transparent;
+    opacity: 1;
+  }
+  .byMDtaskCheckbox:checked {
+    background: var(--by-md-link);
+  }
+  .byMDtaskCheckbox:checked::before {
+    content: "";
+    width: 0.3125em;
+    height: 0.5625em;
+    border: solid var(--by-md-bg);
+    border-width: 0 0.125em 0.125em 0;
+    transform: translateY(-0.0625em) rotate(45deg);
+  }
+}
 .byMDtaskContent {
   min-width: 0;
   flex: 1 1 auto;
