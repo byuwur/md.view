@@ -53,9 +53,6 @@
       .fail {
         color: light-dark(#a12525, #ffa9a9);
       }
-      #results.failures > details[data-pass="true"] {
-        display: none;
-      }
       .comparison {
         --rule: color-mix(in srgb, CanvasText 28%, Canvas);
         display: grid;
@@ -115,6 +112,8 @@
           </select></label
         >
         <label><input type="checkbox" id="failures" /> Failures only</label>
+        <button id="expand" type="button" aria-controls="results" disabled>Expand all</button>
+        <button id="collapse" type="button" aria-controls="results" disabled>Collapse all</button>
       </nav>
       <p id="status" role="status">Loading examples…</p>
       <div id="results"></div>
@@ -128,6 +127,8 @@
       const section = document.querySelector("#section");
       const failures = document.querySelector("#failures");
       const run = document.querySelector("#run");
+      const expand = document.querySelector("#expand");
+      const collapse = document.querySelector("#collapse");
 
       // ===== HTML COMPARISON =====
       /** Render the supplied Markdown as text even when a whole example looks like a URL. */
@@ -194,8 +195,16 @@
       }
 
       function filter() {
-        results.classList.toggle("failures", failures.checked);
-        for (const row of results.children) row.hidden = !!section.value && row.dataset.section !== section.value;
+        for (const row of results.children) {
+          row.hidden = (section.value !== "" && row.dataset.section !== section.value) || (failures.checked && row.dataset.pass === "true");
+        }
+        expand.disabled = collapse.disabled = !results.querySelector(":scope > details:not([hidden])");
+      }
+
+      function setVisibleOpen(open) {
+        for (const row of results.children) {
+          if (!row.hidden) row.open = open;
+        }
       }
 
       // Browsers restrict file:// fetches to sibling JSON. Directly opened copies use the published corpora.
@@ -222,7 +231,7 @@
 
       /** Fetch the selected corpus and run each example independently so a renderer error stays inspectable. */
       async function runSuite() {
-        run.disabled = suite.disabled = true;
+        run.disabled = suite.disabled = expand.disabled = collapse.disabled = true;
         status.textContent = "Loading examples…";
         results.replaceChildren();
         section.length = 1;
@@ -261,6 +270,8 @@
       run.addEventListener("click", runSuite);
       section.addEventListener("change", filter);
       failures.addEventListener("change", filter);
+      expand.addEventListener("click", () => setVisibleOpen(true));
+      collapse.addEventListener("click", () => setVisibleOpen(false));
       window.addEventListener("DOMContentLoaded", runSuite);
     </script>
   </body>
