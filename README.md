@@ -2,6 +2,8 @@
 
 Render Markdown into headings, lists, tables, tasks, links, and code blocks.
 
+The parser passes all 652 CommonMark 0.31.2 examples and all 677 GitHub Flavored Markdown 0.29-gfm examples with each section’s extensions. [Run the compatibility benchmark](https://md.byuwur.co/__tests__/commonmark.html).
+
 ![MD.view preview](prev.jpg)
 
 ## Index
@@ -336,7 +338,7 @@ Pass options as the third argument, such as `byMDviewer(target, markdown, { brea
 | `withStrikethrough` | `true`              | Render `~~strikethrough~~`.                                                                                                         |
 | `codeHighlighting`  | `true`              | Highlight fenced code when CODE.view is loaded; `false` keeps plain code.                                                           |
 | `codeLineNumbers`   | `false`             | Show a framed code block with a line-number gutter.                                                                                 |
-| `showCodeLanguage`  | `true`              | Display the first word of a labeled code fence above its code. Also controls the language in the optional status row.              |
+| `showCodeLanguage`  | `true`              | Display the first word of a labeled code fence above its code. Also controls the language in the optional status row.               |
 | `codeStatusBar`     | `false`             | Show a framed code block with its language and line count.                                                                          |
 | `breaks`            | `false`             | Convert paragraph line breaks to `<br>`.                                                                                            |
 | `headingIdPrefix`   | `""`                | Prefix for heading IDs and matching local Markdown links. Use a different prefix for each document sharing a page.                  |

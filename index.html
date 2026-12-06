@@ -87,14 +87,20 @@
       <section id="playground" aria-labelledby="playground-title" tabindex="-1">
         <div class="playground border">
           <div class="playground-toolbar bg-body-tertiary px-4 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <h2 id="playground-title" class="h6 m-0 fw-semibold">Playground</h2>
+            <div>
+              <h2 id="playground-title" class="h6 mb-1 fw-semibold">Playground</h2>
+              <p class="small text-body-secondary mb-0">
+                Passes all 652 CommonMark and 677 GitHub Flavored Markdown examples.
+                <a href="./__tests__/commonmark.html" target="_blank" rel="noopener" class="link-body-emphasis link-offset-2">View benchmark<span class="visually-hidden"> (opens in a new tab)</span></a>
+              </p>
+            </div>
             <div class="d-flex flex-column flex-sm-row align-items-sm-end gap-3 mw-100">
               <div class="source-picker">
                 <label class="visually-hidden" for="document-source">Sample</label>
                 <select id="document-source" class="form-select">
                   <option value="showcase">Default showcase sample</option>
                   <option value="features">Full feature showcase sample</option>
-                  <option value="benchmark">Benchmark = test.md sample</option>
+                  <option value="benchmark">Document benchmark (test.md)</option>
                   <option value="custom">Custom Markdown</option>
                   <option value="example" hidden="">Feature example sample</option>
                 </select>
