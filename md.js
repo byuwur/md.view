@@ -456,7 +456,7 @@
   const isSafeUrl = (value, image = false) => {
     if (typeof value !== "string") return false;
     const url = value.trim();
-    if (!url) return false;
+    if (!url) return !image && value === "";
     // Remove ASCII controls and whitespace only for protocol inspection.
     // This prevents strings such as "java\nscript:" from bypassing the protocol check.
     const protocolProbe = url.replace(/[\u0000-\u0020\u007f]+/g, "");
@@ -498,70 +498,6 @@
   };
 
   /**
-   * Finds the next unescaped occurrence of a delimiter.
-   * Code spans are skipped while searching.
-   *
-   * @param {string} text
-   * @param {string} delimiter
-   * @param {number} start
-   * @return {number}
-   */
-  const findClosingDelimiter = (text, delimiter, start) => {
-    for (let i = start; i <= text.length - delimiter.length; i++) {
-      if (text[i] === "\\") {
-        i += 1;
-        continue;
-      }
-      if (text[i] === "`") {
-        const run = markerRun(text, i);
-        const close = findClosingCodeRun(text, i + run, run);
-        if (close !== -1) {
-          i = close + run - 1;
-          continue;
-        }
-        i += run - 1;
-        continue;
-      }
-      if (text.startsWith(delimiter, i)) return i;
-    }
-    return -1;
-  };
-
-  /**
-   * Finds a matching closing square bracket,
-   * allowing nested brackets.
-   *
-   * @param {string} text
-   * @param {number} open
-   * @return {number}
-   */
-  const findClosingBracket = (text, open) => {
-    let depth = 0;
-    for (let i = open; i < text.length; i++) {
-      if (text[i] === "\\") {
-        i += 1;
-        continue;
-      }
-      if (text[i] === "`") {
-        const run = markerRun(text, i);
-        const close = findClosingCodeRun(text, i + run, run);
-        if (close !== -1) {
-          i = close + run - 1;
-          continue;
-        }
-        i += run - 1;
-        continue;
-      }
-      if (text[i] === "[") depth += 1;
-      else if (text[i] === "]") {
-        depth -= 1;
-        if (depth === 0) return i;
-      }
-    }
-    return -1;
-  };
-
-  /**
    * Finds the closing parenthesis for an inline link destination.
    * Nested parentheses and quoted titles are supported.
    *
@@ -570,26 +506,25 @@
    * @return {number}
    */
   const findClosingParen = (text, open) => {
-    let depth = 0;
-    let quote = null;
-    for (let i = open; i < text.length; i++) {
+    let index = open + 1;
+    while (/[ \t\n]/.test(text[index] || "x")) index++;
+    const angle = text[index] === "<";
+    let depth = 0,
+      quote = "";
+    for (let i = index; i < text.length; i++) {
       const char = text[i];
       if (char === "\\") {
-        i += 1;
+        i++;
         continue;
       }
       if (quote) {
-        if (char === quote) quote = null;
-        continue;
-      }
-      if (char === '"' || char === "'") {
-        quote = char;
-        continue;
-      }
-      if (char === "(") depth += 1;
+        if (char === quote) quote = "";
+      } else if (angle && i === index) quote = ">";
+      else if (/[ \t\n]/.test(text[i - 1]) && ['"', "'", "("].includes(char) && i > index) quote = char === "(" ? ")" : char;
+      else if (char === "(") depth++;
       else if (char === ")") {
-        depth -= 1;
-        if (depth === 0) return i;
+        if (!depth) return i;
+        depth--;
       }
     }
     return -1;
@@ -603,7 +538,6 @@
    */
   const parseDestination = (raw) => {
     const source = raw.trim();
-    if (!source) return null;
     let url = "";
     let rest = "";
     if (source[0] === "<") {
@@ -618,7 +552,7 @@
           break;
         }
       }
-      if (close === -1) return null;
+      if (close === -1 || /[\n<>]/.test(source.slice(1, close).replace(/\\./g, ""))) return null;
       url = source.slice(1, close);
       rest = source.slice(close + 1).trim();
     } else {
@@ -630,25 +564,25 @@
           i += 1;
           continue;
         }
-        if (char === "(") depth += 1;
-        else if (char === ")" && depth > 0) depth -= 1;
-        else if (/\s/.test(char) && depth === 0) break;
+        if (char === "(") depth++;
+        else if (char === ")" && --depth < 0) return null;
+        else if (/[ \t\n]/.test(char)) break;
       }
+      if (depth) return null;
       url = source.slice(0, i);
       rest = source.slice(i).trim();
     }
-    if (!url) return null;
-    url = url.replace(/\\([\\()<>])/g, "$1");
+
     let title = "";
     if (rest) {
       const first = rest[0];
       const last = rest[rest.length - 1];
       const validPair = (first === '"' && last === '"') || (first === "'" && last === "'") || (first === "(" && last === ")");
-      if (!validPair) return null;
-      title = rest.slice(1, -1).replace(/\\([\\"'()])/g, "$1");
+      if (!validPair || rest.slice(1, -1).replace(/\\./gs, "").includes(last)) return null;
+      title = unescapeMarkdown(rest.slice(1, -1));
     }
     return {
-      url,
+      url: unescapeMarkdown(url),
       title
     };
   };
@@ -670,13 +604,11 @@
     return value === entity ? null : value;
   };
 
-  /**
-   * Produces plain text suitable
-   * for image alt text.
-   * @param {string} text Text to format or render.
-   * @returns {string}
-   */
-  const plainText = (text) => text.replace(/\\([\\`*{}\[\]()#+\-.!_>~|])/g, "$1").replace(/[`*_~]/g, "");
+  /** Decode character references and escaped ASCII punctuation in destinations and titles. */
+  const unescapeMarkdown = (value) => value.replace(/\\([!-/:-@[-\x60{-~])|&(?:[a-z][a-z\d]*|#\d{1,7}|#x[\da-f]{1,6});/gi, (match, escaped) => escaped ?? decodeEntity(match) ?? match);
+
+  /** Read visible text from an already-tokenized link or image label. */
+  const labelText = (tokens) => tokens.map((token) => token.text ?? (token.children ? labelText(token.children) : "")).join("");
 
   /**
    * Converts rendered heading text into a GitHub-style anchor slug.
@@ -744,18 +676,18 @@
    * One inline grammar serves rendering and editing. Ranges include delimiters; body ranges exclude them.
    * UTF-16 offsets stay relative to the original argument, including recursively parsed children.
    */
-  const inlineTokens = (text, options = {}, base = 0, depth = 0) => {
+  const inlineTokens = (text, options = {}, renderHTML = false, rawBlock = false) => {
     const { withImages = true, withLinks = true, withStrikethrough = true } = options;
-    // Deep input stays literal instead of exhausting recursion in either rendering or editing.
-    if (depth >= 32) return [{ type: "text", from: base, to: base + text.length, text }];
     const tokens = [];
+    const brackets = [];
+    let lastLink = -1;
     let start = 0;
     const literal = (end) => {
       if (end > start)
         tokens.push({
           type: "text",
-          from: base + start,
-          to: base + end,
+          from: start,
+          to: end,
           text: text.slice(start, end)
         });
     };
@@ -764,14 +696,12 @@
       // Carry absolute UTF-16 ranges through nested tokens so the editor can map visible text back to source.
       const token = {
         type,
-        from: base + from,
-        to: base + to,
-        bodyFrom: base + bodyFrom,
-        bodyTo: base + bodyTo,
+        from,
+        to,
+        bodyFrom,
+        bodyTo,
         ...extra
       };
-      // These token bodies are literal or already decoded; recursively parsing them would change their meaning.
-      if (!["code", "image", "entity", "escape"].includes(type) && !extra.auto) token.children = inlineTokens(text.slice(bodyFrom, bodyTo), options, base + bodyFrom, depth + 1);
       tokens.push(token);
       start = to;
       return to;
@@ -787,7 +717,7 @@
           close = findClosingCodeRun(text, i + run, run);
         if (close !== -1) {
           let value = text.slice(i + run, close).replace(/\n/g, " ");
-          if (/^\s.*\s$/.test(value) && /\S/.test(value)) value = value.slice(1, -1);
+          if (value.startsWith(" ") && value.endsWith(" ") && /[^ ]/.test(value)) value = value.slice(1, -1);
           i = formatted("code", i, close + run, i + run, close, { text: value });
           continue;
         }
@@ -796,19 +726,45 @@
       }
       const image = withImages && text.startsWith("![", i);
       if (image || (withLinks && char === "[")) {
-        const open = image ? i + 1 : i,
-          close = findClosingBracket(text, open);
-        if (close !== -1 && text[close + 1] === "(") {
-          const end = findClosingParen(text, close + 1);
-          const destination = end === -1 ? null : parseDestination(text.slice(close + 2, end));
-          if (destination && isSafeUrl(destination.url, image)) {
-            const size = image && text.startsWith(`<!--`, end + 1) && text.slice(end + 1).match(/^<!--[ \t]*bymd:size=(original|xs|small|regular|large|xl)[ \t]*-->/);
-            i = formatted(image ? "image" : "link", i, end + 1 + (size ? size[0].length : 0), open + 1, close, {
-              url: destination.url,
-              title: destination.title,
-              text: plainText(text.slice(open + 1, close)),
-              ...(size ? { size: size[1], sizeFrom: base + end + 1 } : {})
-            });
+        literal(i);
+        const open = image ? i + 1 : i;
+        brackets.push({ i, open, image, index: tokens.length, lastLink });
+        tokens.push({ type: "text", from: i, to: open + 1, text: text.slice(i, open + 1) });
+        start = i = open + 1;
+        continue;
+      }
+      if (char === "]" && brackets.length) {
+        const opener = brackets.pop();
+        if ((opener.image || lastLink < opener.i) && brackets.length < 32) {
+          let end = i,
+            destination;
+          if (text[i + 1] === "(") {
+            end = findClosingParen(text, i + 1);
+            if (end !== -1) destination = parseDestination(text.slice(i + 2, end));
+          }
+          if (destination && isSafeUrl(destination.url, opener.image)) {
+            literal(i);
+            const label = tokens.splice(opener.index + 1);
+            // A bare address inside an explicit link is its visible label.
+            for (const child of label) {
+              if (child.auto && child.from === child.bodyFrom) child.type = "text";
+            }
+            const children = resolveEmphasis(label, brackets.length + 1);
+            const size = opener.image && /^<!--[ \t]*bymd:size=(original|xs|small|regular|large|xl)[ \t]*-->/.exec(text.slice(end + 1));
+            const to = end + 1 + (size ? size[0].length : 0);
+            tokens[opener.index] = {
+              type: opener.image ? "image" : "link",
+              from: opener.i,
+              to: to,
+              bodyFrom: opener.open + 1,
+              bodyTo: i,
+              ...destination,
+              text: labelText(children),
+              ...(opener.image ? {} : { children }),
+              ...(size ? { size: size[1], sizeFrom: end + 1 } : {})
+            };
+            lastLink = opener.image ? opener.lastLink : opener.i;
+            start = i = to;
             continue;
           }
         }
@@ -817,10 +773,12 @@
         const close = text.indexOf(">", i + 1);
         if (close !== -1) {
           const value = text.slice(i + 1, close);
-          const url = /^(?:https?|ftp|ftps):\/\/[^\s<>]+$/i.test(value) && isSafeUrl(value);
-          const email = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(value);
+          const url = /^[a-z][a-z\d+.-]{1,31}:[^\s<>\x00-\x1f]*$/i.test(value) && isSafeUrl(value);
+          const email = /^[a-z\d.!#$%&'*+/=?^_\x60{|}~-]+@[a-z\d](?:[a-z\d.-]*[a-z\d])?$/i.test(value);
           if (url || email) {
+            lastLink = i;
             i = formatted("link", i, close + 1, i + 1, close, {
+              text: value,
               url: email ? `mailto:${value}` : value,
               auto: true
             });
@@ -839,10 +797,10 @@
           literal(i);
           tokens.push({
             type: "link",
-            from: base + i,
-            to: base + i + value.length,
-            bodyFrom: base + i,
-            bodyTo: base + i + value.length,
+            from: i,
+            to: i + value.length,
+            bodyFrom: i,
+            bodyTo: i + value.length,
             url: email ? `mailto:${value}` : value,
             auto: true,
             text: value
@@ -852,26 +810,27 @@
           continue;
         }
       }
-      let matched = false;
-      for (const [delimiter, type] of [
-        ["***", "strongEm"],
-        ["___", "strongEm"],
-        ["**", "strong"],
-        ["__", "strong"],
-        ["~~", "del"],
-        ["*", "em"],
-        ["_", "em"]
-      ]) {
-        if (!text.startsWith(delimiter, i) || (type === "del" && !withStrikethrough)) continue;
-        if (delimiter === "_" && /[\p{L}\p{N}]/u.test(text[i - 1] || "") && /[\p{L}\p{N}]/u.test(text[i + 1] || "")) continue;
-        const close = findClosingDelimiter(text, delimiter, i + delimiter.length);
-        if (close <= i + delimiter.length) continue;
-        if (delimiter === "_" && /[\p{L}\p{N}]/u.test(text[close - 1] || "") && /[\p{L}\p{N}]/u.test(text[close + 1] || "")) continue;
-        i = formatted(type, i, close + delimiter.length, i + delimiter.length, close);
-        matched = true;
-        break;
+      if (char === "*" || char === "_" || (char === "~" && withStrikethrough)) {
+        const length = markerRun(text, i);
+        if (char === "~" && length > 2) {
+          i += length;
+          continue;
+        }
+        const before = text[i - 1] || " ",
+          after = text[i + length] || " ";
+        // Use Unicode punctuation and symbols on either side to decide whether the delimiter run can open or close emphasis.
+        const beforePunct = /[\p{P}\p{S}]/u.test(before),
+          afterPunct = /[\p{P}\p{S}]/u.test(after);
+        const left = !/\s/.test(after) && (!afterPunct || beforePunct || /\s/.test(before));
+        const right = !/\s/.test(before) && (!beforePunct || afterPunct || /\s/.test(after));
+        const canOpen = left && (char !== "_" || !right || beforePunct);
+        const canClose = right && (char !== "_" || !left || afterPunct);
+        literal(i);
+        tokens.push({ type: "delimiter", from: i, to: i + length, char, length, canOpen, canClose });
+        i += length;
+        start = i;
+        continue;
       }
-      if (matched) continue;
       if (char === "&") {
         entityPattern.lastIndex = i;
         const match = entityPattern.exec(text);
@@ -884,6 +843,64 @@
       i += 1;
     }
     literal(text.length);
+    return resolveEmphasis(tokens, 0);
+  };
+
+  /** Pair delimiter runs after links and code have claimed their content and punctuation. */
+  const resolveEmphasis = (input, depth) => {
+    const tokens = [],
+      openers = [],
+      floors = new Map(),
+      heights = new WeakMap();
+    for (const token of input) {
+      if (token.type !== "delimiter") {
+        tokens.push(token);
+        continue;
+      }
+      const { char, length, canClose, canOpen } = token;
+      const key = char + (canOpen ? "+" : "-") + (char === "~" ? length : length % 3);
+      let remaining = length;
+      for (let j = openers.length - 1; canClose && remaining; j--) {
+        if (j < 0 || openers[j].from < (floors.get(key) ?? -1)) {
+          floors.set(key, token.from);
+          break;
+        }
+        const opener = openers[j];
+        if (opener.char !== char || (char === "~" && opener.length !== remaining)) continue;
+        if (char !== "~" && (canOpen || opener.canClose) && (opener.length + length) % 3 === 0 && (opener.length % 3 || length % 3)) continue;
+        const marker = tokens[opener.index];
+        const count = char === "~" ? length : Math.min(2, marker.text.length, remaining);
+        const children = tokens.splice(opener.index + 1);
+        let height = 1;
+        for (const child of children) height = Math.max(height, 1 + (heights.get(child) || 0));
+        if (depth + height > 32) {
+          for (const child of children) tokens.push(child);
+          break;
+        }
+        const bodyFrom = marker.to,
+          bodyTo = token.to - remaining;
+        const type = char === "~" ? "del" : count === 2 ? "strong" : "em";
+        const wrapper = { type, from: bodyFrom - count, to: bodyTo + count, bodyFrom, bodyTo, children };
+        if (type === "em" && children.length === 1 && children[0].type === "strong" && children[0].from === bodyFrom && children[0].to === bodyTo) {
+          Object.assign(wrapper, { type: "strongEm", children: children[0].children, bodyFrom: bodyFrom + 2, bodyTo: bodyTo - 2 });
+        }
+        heights.set(wrapper, height);
+        remaining -= count;
+        marker.to -= count;
+        marker.text = marker.text.slice(0, -count);
+        openers.length = j + 1;
+        if (marker.text) j++;
+        else {
+          tokens.pop();
+          openers.pop();
+        }
+        tokens.push(wrapper);
+      }
+      if (remaining) {
+        if (canOpen) openers.push({ ...token, index: tokens.length });
+        tokens.push({ type: "text", from: token.to - remaining, to: token.to, text: char.repeat(remaining) });
+      }
+    }
     return tokens;
   };
 
@@ -1355,8 +1372,13 @@
           appendText(target, token.text);
           continue;
         }
-        const tag = { strongEm: "strong", image: "img", link: "a" }[token.type] || token.type;
-        const element = document.createElement(tag);
+        const tag = { strongEm: "em", image: "img", link: "a" }[token.type] || token.type;
+        if (tag === "a" && target.closest("a")) {
+          if (token.auto) appendText(target, token.text);
+          else append(target, token.children);
+          continue;
+        }
+        const element = target.appendChild(document.createElement(tag));
         if (token.type === "code") {
           element.className = "byMDinlineCode";
           element.textContent = token.text;
@@ -1375,11 +1397,8 @@
           if (token.auto) element.textContent = token.text ?? text.slice(token.bodyFrom, token.bodyTo);
           else append(element, token.children);
         } else if (token.type === "strongEm") {
-          const em = document.createElement("em");
-          append(em, token.children);
-          element.appendChild(em);
-        } else append(element, token.children);
-        target.appendChild(element);
+          append(element.appendChild(document.createElement("strong")), token.children);
+        } else if (token.children) append(element, token.children);
       }
     };
     append(parent, inlineTokens(text, options));
@@ -1845,7 +1864,7 @@
     };
   }
   /**
-   * Return inline tokens with UTF-16 source ranges without creating DOM.
+   * Return inline tokens with UTF-16 source ranges without mounting a viewer.
    * @param {string} source At most 65,536 characters; this limit does not cap full-document rendering.
    * @param {Object} [options] Inline link, image, and strikethrough flags, enabled unless false.
    * @returns {Object[]} Tokens with source/body ranges and nested children where applicable.
