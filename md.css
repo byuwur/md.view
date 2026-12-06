@@ -179,7 +179,7 @@
 }
 .byMDlist {
   margin: 0 0 1em;
-  padding-left: 2rem;
+  padding-inline-start: 2rem;
 }
 .byMDlist .byMDlist {
   margin-top: 0.25em;
@@ -193,12 +193,14 @@
   display: flex;
   align-items: flex-start;
   gap: 0.5em;
+  margin-inline-start: -1.5rem;
 }
 .byMDtaskCheckbox {
   font: inherit;
-  width: 0.875em;
-  height: 0.875em;
-  margin: 0.375em 0 0;
+  width: 1em;
+  height: 1em;
+  margin: 0;
+  margin-block-start: max(0px, calc((1lh - 1em) / 2));
   flex: 0 0 auto;
 }
 .byMDtaskContent {
