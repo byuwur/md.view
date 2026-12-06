@@ -153,6 +153,7 @@
    * @returns {{button: HTMLButtonElement, sync: Function}} Theme control and label update.
    */
   const createThemeToggle = (element) => {
+    // Capture the legacy stylesheet directory, light/dark mode and query or fragment separately so toggling replaces only the mode.
     const themePattern = new RegExp(`^([^?#]*/)?${themeFile}\\.(light|dark)\\.css([?#].*)?$`, "i");
     const stylesheet = [document.getElementById("byVIEWtheme"), ...document.querySelectorAll('link[rel~="stylesheet"]')].find((link) => link && themePattern.test(link.getAttribute("href") || ""));
     const legacyTheme = () => (stylesheet?.isConnected ? (stylesheet.getAttribute("href") || "").match(themePattern) : null);
@@ -1666,6 +1667,7 @@
   // ===== PUBLIC API =====
   const sourceURL = (input, options) => {
     if (options?.sourceType === "text") return;
+    // Recognize whitespace-free HTTP(S) URLs and explicit paths. Excluding // and /* from the root-path case keeps source comments from triggering a fetch.
     if (typeof input === "string") return /^(?:https?:\/\/|\.{1,2}\/|\/(?![/*]))[^\s]+$/i.test(input) ? input : undefined;
     if (input && Object.hasOwn(input, "url") && typeof input.url === "string" && Object.keys(input).length === 1) return input.url.trim() || undefined;
   };
