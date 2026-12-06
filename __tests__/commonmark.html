@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="img-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'" />
+    <title>Markdown compatibility · MD.view</title>
+    <link rel="stylesheet" href="../md.css" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+      body {
+        max-width: 68rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      main > h1 {
+        font-size: clamp(1.6rem, 5vw, 2.25rem);
+        margin-bottom: 0.25rem;
+      }
+      main > p {
+        margin: 0.5rem 0;
+      }
+      nav {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+      button,
+      select {
+        font: inherit;
+        padding: 0.25rem 0.5rem;
+      }
+      #status {
+        font-weight: 600;
+      }
+      #results > details {
+        border-top: 1px solid GrayText;
+        padding: 0.4rem 0;
+      }
+      #results > details > summary {
+        cursor: pointer;
+      }
+      .pass {
+        color: light-dark(#146330, #86dc9f);
+      }
+      .fail {
+        color: light-dark(#a12525, #ffa9a9);
+      }
+      #results.failures > details[data-pass="true"] {
+        display: none;
+      }
+      .comparison {
+        --rule: color-mix(in srgb, CanvasText 28%, Canvas);
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1px;
+        margin: 0.65rem 0;
+        border: 1px solid var(--rule);
+        background: var(--rule);
+      }
+      .comparison > figure {
+        min-width: 0;
+        margin: 0;
+        background: Canvas;
+      }
+      .comparison figcaption {
+        padding: 0.35rem 0.65rem;
+        font-weight: 600;
+        background: color-mix(in srgb, CanvasText 7%, Canvas);
+      }
+      .comparison > figure > pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        tab-size: 4;
+        padding: 0.65rem;
+        margin: 0;
+      }
+      .comparison .byMDdocument {
+        margin: 0.65rem;
+        overflow: auto;
+      }
+      @media (max-width: 36rem) {
+        .comparison {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+    <script src="../md.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Markdown compatibility</h1>
+      <p>MD.view against the published CommonMark examples and GitHub Flavored Markdown extensions.</p>
+      <p>Checks compare browser DOM, ignoring viewer decoration and formatting newlines between blocks. Code whitespace and inline spacing count. HTML that the viewer treats as text can fail a comparison.</p>
+      <nav aria-label="Test controls">
+        <button id="run" type="button">Run again</button>
+        <label
+          >Suite
+          <select id="suite">
+            <option value="commonmark">CommonMark 0.31.2</option>
+            <option value="gfm">GFM extensions (0.29-gfm)</option>
+          </select></label
+        >
+        <label
+          >Section
+          <select id="section">
+            <option value="">All sections</option>
+          </select></label
+        >
+        <label><input type="checkbox" id="failures" /> Failures only</label>
+      </nav>
+      <p id="status" role="status">Loading examples…</p>
+      <div id="results"></div>
+    </main>
+    <script>
+      const suite = document.querySelector("#suite");
+      const commonMark = "https://spec.commonmark.org/0.31.2/";
+      const github = "https://github.github.com/gfm/";
+      const results = document.querySelector("#results");
+      const status = document.querySelector("#status");
+      const section = document.querySelector("#section");
+      const failures = document.querySelector("#failures");
+      const run = document.querySelector("#run");
+
+      // ===== HTML COMPARISON =====
+      /** Serialize inert HTML consistently, keeping semantic attributes and whitespace inside blocks. */
+      function comparable(template, viewer) {
+        const root = template.content;
+        const blocks = "p,pre,blockquote,ul,ol,li,hr,h1,h2,h3,h4,h5,h6,div,section,table,details,thead,tbody,tr,th,td";
+        if (viewer) {
+          for (const content of root.querySelectorAll(".byMDtaskContent")) content.replaceWith(...content.childNodes);
+        }
+        for (const parent of [root, ...root.querySelectorAll("*")]) {
+          if (parent.nodeType === Node.ELEMENT_NODE) {
+            if (viewer) {
+              if (parent.matches("input.byMDtaskCheckbox")) parent.removeAttribute("aria-label");
+              if (parent.matches("th,td")) {
+                const align = [...parent.classList].find((name) => name.startsWith("byMDalign-"));
+                if (align) parent.setAttribute("align", align.slice(10));
+              }
+              if (parent.matches(".byMDheading")) parent.removeAttribute("id");
+              if (parent.matches("pre.byMDshowLanguage")) {
+                parent.removeAttribute("role");
+                parent.removeAttribute("aria-label");
+              }
+              if (parent.matches("img.byMDimage")) parent.removeAttribute("loading");
+              if (parent.matches("pre > code[data-language]")) parent.removeAttribute("data-language");
+              for (const name of [...parent.classList]) {
+                if (name.startsWith("byMD")) parent.classList.remove(name);
+              }
+              if (parent.className === "") parent.removeAttribute("class");
+            }
+            // Attribute order has no meaning in HTML.
+            for (const name of parent.getAttributeNames().sort()) {
+              const value = parent.getAttribute(name);
+              parent.removeAttribute(name);
+              parent.setAttribute(name, value);
+            }
+            if (parent.closest("pre,code,textarea,script,style")) continue;
+          }
+          for (const child of [...parent.childNodes]) {
+            if (child.nodeType !== Node.TEXT_NODE) continue;
+            if (parent.nodeType === Node.ELEMENT_NODE && parent.matches("ul,ol,li,blockquote,table,thead,tbody,tr")) {
+              // Drop one formatting newline next to a block boundary. Whitespace between inline nodes participates in the comparison.
+              if (child.nextSibling?.matches?.(blocks) || !child.nextSibling) child.data = child.data.replace(/\n$/, "");
+              if (child.previousSibling?.matches?.(blocks) || !child.previousSibling) child.data = child.data.replace(/^\n/, "");
+            }
+            if (!/^\n+$/.test(child.data)) continue;
+            if (child.previousSibling?.matches?.(blocks) || child.nextSibling?.matches?.(blocks)) child.remove();
+          }
+        }
+        return template.innerHTML;
+      }
+
+      /** Render the supplied Markdown as text even when a whole example looks like a URL. */
+      function renderExample(host, markdown, dialect, headingIdPrefix = "") {
+        byMDviewer(host, markdown, { dialect, headingIdPrefix, sourceType: "text", toolbar: false, codeHighlighting: false, animations: false, linkTarget: false });
+      }
+
+      function check(example, dialect = suite.value) {
+        const host = document.createElement("div");
+        renderExample(host, example.markdown, dialect);
+        const actual = document.createElement("template");
+        actual.content.append(...host.querySelector(".byMDcontent").childNodes);
+        const expected = document.createElement("template");
+        expected.innerHTML = example.html;
+        const html = comparable(actual, true);
+        return { html, passed: html === comparable(expected, false) };
+      }
+
+      // ===== TEST RESULTS =====
+      /** Build the comparison and its live preview when an example is first opened. */
+      function resultRow(example, html, passed) {
+        const dialect = suite.value;
+        const row = document.createElement("details");
+        row.dataset.section = example.section;
+        row.dataset.pass = String(passed);
+        const heading = document.createElement("summary");
+        const mark = document.createElement("strong");
+        mark.className = passed ? "pass" : "fail";
+        mark.textContent = passed ? "✓ Pass" : "✗ Fail";
+        heading.append(mark, ` · #${example.example} · ${example.section}`);
+        row.append(heading);
+        row.addEventListener("toggle", function showComparison() {
+          if (!row.open) return;
+          row.removeEventListener("toggle", showComparison);
+          const grid = document.createElement("div");
+          grid.className = "comparison";
+          const preview = document.createElement("div");
+          for (const [label, value] of [
+            ["Raw Markdown", example.markdown],
+            ["Expected HTML", example.html],
+            ["MD.view HTML", html],
+            ["MD.view Render", preview]
+          ]) {
+            const cell = document.createElement("figure");
+            const caption = document.createElement("figcaption");
+            caption.textContent = label;
+            cell.append(caption);
+            if (value === preview) cell.append(preview);
+            else {
+              const code = document.createElement("pre");
+              code.textContent = value;
+              cell.append(code);
+            }
+            grid.append(cell);
+          }
+          const link = document.createElement("a");
+          link.href = `${dialect === "gfm" ? github : commonMark}#example-${example.example}`;
+          link.textContent = `Example ${example.example} in the specification`;
+          row.append(grid, link);
+          if (matchMedia("(prefers-color-scheme: dark)").matches) preview.classList.add("dark");
+          try {
+            renderExample(preview, example.markdown, dialect, `example-${example.example}-`);
+          } catch (error) {
+            preview.textContent = String(error);
+          }
+        });
+        return row;
+      }
+
+      function filter() {
+        results.classList.toggle("failures", failures.checked);
+        for (const row of results.children) row.hidden = !!section.value && row.dataset.section !== section.value;
+      }
+
+      /** Read the examples in the five extension sections of GitHub's published specification. */
+      function gfmExamples(html) {
+        const template = document.createElement("template");
+        template.innerHTML = html;
+        let section = "";
+        const examples = [];
+        for (const element of template.content.querySelectorAll("h2,.example")) {
+          if (element.matches("h2")) section = element.textContent.trim().replace(/^[\d.\s]+/, "");
+          else if (section.endsWith("(extension)")) {
+            examples.push({ example: Number(element.id.slice(8)), section, markdown: element.querySelector(".language-markdown").textContent, html: element.querySelector(".language-html").textContent });
+          }
+        }
+        return examples;
+      }
+
+      /** Fetch the selected corpus and run each example independently so a renderer error stays inspectable. */
+      async function runSuite() {
+        run.disabled = suite.disabled = true;
+        status.textContent = "Loading examples…";
+        results.replaceChildren();
+        section.length = 1;
+        try {
+          if (typeof byMDviewer !== "function") throw new Error("Could not load ../md.js.");
+          const gfm = suite.value === "gfm";
+          const response = await fetch(gfm ? github : commonMark + "spec.json");
+          if (!response.ok) throw new Error(`HTTP ${response.status} loading the specification.`);
+          const examples = gfm ? gfmExamples(await response.text()) : await response.json();
+          if (!Array.isArray(examples) || !examples.length) throw new Error("The suite contains no examples.");
+          const rows = document.createDocumentFragment();
+          const sections = new Set();
+          let passes = 0;
+          for (const example of examples) {
+            if (!Number.isInteger(example.example) || typeof example.section !== "string" || typeof example.markdown !== "string" || typeof example.html !== "string") throw new Error("Invalid specification example.");
+            sections.add(example.section);
+            let result;
+            try {
+              result = check(example);
+            } catch (error) {
+              result = { html: String(error), passed: false };
+            }
+            if (result.passed) passes++;
+            rows.append(resultRow(example, result.html, result.passed));
+          }
+          for (const name of sections) section.add(new Option(name, name));
+          results.append(rows);
+          filter();
+          status.textContent = `${passes} passed · ${examples.length - passes} failed · ${examples.length} ${examples.length === 1 ? "example" : "examples"}`;
+        } catch (error) {
+          status.textContent = `Could not run the suite. ${error.message}`;
+        } finally {
+          run.disabled = suite.disabled = false;
+        }
+      }
+
+      suite.addEventListener("change", runSuite);
+      run.addEventListener("click", runSuite);
+      section.addEventListener("change", filter);
+      failures.addEventListener("change", filter);
+      window.addEventListener("DOMContentLoaded", runSuite);
+    </script>
+  </body>
+</html>

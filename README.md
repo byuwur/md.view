@@ -371,7 +371,7 @@ Controls use monospace by default; override `--by-view-controls-font` to change 
 
 Both modes support ATX and Setext headings, thematic breaks, nested quotes and lists, indented and fenced code, code spans, emphasis, links and images (including reference definitions), escapes, character references, and hard and soft line breaks. A leading tab can start an indented code block. Tabs inside a paragraph stay in the text.
 
-The default adds aligned GFM tables, read-only task checkboxes, strikethrough, and bare URL and email links. Both modes use the viewer’s README HTML and URL rules below.
+The default adds aligned GFM tables, read-only task checkboxes, strikethrough, and bare URL and email links. Both modes use the viewer’s README HTML and URL rules below. The browser compatibility runner shows remaining differences from the published examples.
 
 Rendering normalizes CR/LF/CRLF and removes a leading BOM; Shift+Copy retains the original Markdown. Full-document rendering is synchronous and has no document-size limit. Bound large documents in the calling application; the inline parser's limit below does not cap the renderer.
 
@@ -483,6 +483,8 @@ High Contrast text colors target at least [7:1 contrast](https://www.w3.org/WAI/
 Legacy integrations can use `#byVIEWtheme` or a detected `md.light.css` / `md.dark.css` link. The toggle keeps its path, query, and hash and updates viewers sharing the link. Explicit container themes stay independent. Separate theme files are no longer shipped; retain your hosted legacy files to use this alternative.
 
 ## Checks and releases
+
+Open [the Markdown compatibility runner](__tests__/commonmark.html) to test the local `md.js`. Choose the [CommonMark 0.31.2 examples](https://spec.commonmark.org/0.31.2/) or the five [GFM extension sections](https://github.github.com/gfm/). The runner fetches the selected corpus and reports a pass or failure for each example. Filter by section or failure, then expand a row to compare its Markdown, expected HTML, and viewer output. The comparison removes viewer decoration and formatting newlines between blocks. Raw HTML and URL policy differences count as failures. Native README disclosures have separate rendering tests.
 
 Use Node.js 24 LTS and run these commands from the repository root. For playground checks, check out the companion repositories beside this repository using the tags in [the rendering workflow](.github/workflows/rendering.yml).
 

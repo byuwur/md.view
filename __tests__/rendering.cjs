@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const test = require("node:test");
 const { chromium, firefox, webkit } = require("playwright");
 const engine = process.env.BROWSER_ENGINE || "chromium";
@@ -291,6 +292,68 @@ test("MD library", { timeout: 30000 }, async (t) => {
     await page.evaluate(() => window.disclosureView.setOptions({ withImages: false }));
     assert.equal(await content.locator("img").count(), 0);
     assert.equal(await page.evaluate(() => byMDviewer.parseInline("<img src='./ok.png'>")[0].type), "text");
+  });
+
+  await t.test("CommonMark runner compares DOM, counts every case, filters and retries", async () => {
+    const runner = await browser.newPage();
+    runner.setDefaultTimeout(5000);
+    try {
+      const examples = [
+        { example: 1, section: "Headings", markdown: "# Hello", html: "<h1>Hello</h1>\n" },
+        { example: 2, section: "Code", markdown: "`a  b`", html: "<p><code>a b</code></p>\n" },
+        { example: 3, section: "Raw HTML", markdown: "Text", html: "<img src='/example-image'>" }
+      ];
+      let unavailable = true;
+      const requests = [];
+      runner.on("request", (request) => requests.push(request.url()));
+      await runner.route("https://spec.commonmark.org/0.31.2/spec.json", (route) =>
+        route.fulfill({ status: unavailable ? 503 : 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(examples) })
+      );
+      await runner.goto(pathToFileURL(path.join(__dirname, "commonmark.html")).href);
+      await runner.getByText(/Could not run the suite.*503/).waitFor();
+      unavailable = false;
+      await runner.getByRole("button", { name: "Run again" }).click();
+      await runner.getByText("1 passed · 2 failed · 3 examples").waitFor();
+      await runner.getByLabel("Failures only").check();
+      assert.equal(await runner.locator("#results details:visible").count(), 2);
+      await runner.getByRole("combobox", { name: "Section" }).selectOption("Raw HTML");
+      const row = runner.locator("#results details:visible");
+      await row.locator("summary").click();
+      const cells = row.locator(".comparison > figure");
+      await cells.last().waitFor();
+      assert.deepEqual(await cells.locator("figcaption").allTextContents(), ["Raw Markdown", "Expected HTML", "MD.view HTML", "MD.view Render"]);
+      assert.deepEqual(await cells.locator(":scope > pre").allTextContents(), ["Text", examples[2].html, "<p>Text</p>"]);
+      assert.equal(await cells.last().locator(".byMDcontent p").textContent(), "Text");
+      assert.equal(await row.locator("img").count(), 0);
+      assert.equal(
+        requests.some((url) => url.endsWith("/example-image")),
+        false
+      );
+      const positions = () => cells.evaluateAll((items) => items.map((item) => [item.offsetLeft, item.offsetTop]));
+      const [raw, expected, actual, preview] = await positions();
+      assert.ok(raw[0] < expected[0] && raw[1] === expected[1]);
+      assert.ok(actual[0] === raw[0] && actual[1] > raw[1]);
+      assert.deepEqual(preview, [expected[0], actual[1]]);
+      await runner.setViewportSize({ width: 390, height: 844 });
+      const narrow = await positions();
+      assert.ok(narrow.every(([x, y], index) => x === narrow[0][0] && (!index || y > narrow[index - 1][1])));
+      await runner.route("https://github.github.com/gfm/", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          headers: { "Access-Control-Allow-Origin": "*" },
+          body: '<h2>6. Strikethrough (extension)</h2><div class="example" id="example-491"><code class="language-markdown">~~ok~~</code><code class="language-html">&lt;p&gt;&lt;del&gt;ok&lt;/del&gt;&lt;/p&gt;</code></div>'
+        })
+      );
+      await runner.getByRole("combobox", { name: "Suite" }).selectOption("gfm");
+      await runner.getByText("1 passed · 0 failed · 1 example").waitFor();
+      await runner.getByLabel("Failures only").uncheck();
+      const extension = runner.locator("#results details:visible");
+      await extension.locator("summary").click();
+      assert.equal(await extension.locator(".byMDcontent del").textContent(), "ok");
+      assert.equal(await extension.getByRole("link").getAttribute("href"), "https://github.github.com/gfm/#example-491");
+    } finally {
+      await runner.close();
+    }
   });
 
   await t.test("the header previews and copies rendered text or the current Markdown", async (t) => {
