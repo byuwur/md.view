@@ -28,9 +28,16 @@
       nav {
         display: flex;
         align-items: center;
-        flex-wrap: wrap;
-        gap: 1rem;
+        gap: 0.5rem;
         margin: 1rem 0;
+        padding: 0.2rem;
+        overflow-x: auto;
+        white-space: nowrap;
+        font-size: 0.9375rem;
+      }
+      nav select {
+        min-width: 10rem;
+        max-width: 17rem;
       }
       button,
       select {
@@ -98,19 +105,13 @@
       <p>Checks compare serialized HTML with each published example. GFM extensions are enabled in the extension sections. The live preview uses the viewer’s README HTML and URL rules.</p>
       <nav aria-label="Test controls">
         <button id="run" type="button">Run again</button>
-        <label
-          >Suite
-          <select id="suite">
-            <option value="commonmark">CommonMark 0.31.2</option>
-            <option value="gfm">GitHub Flavored Markdown 0.29-gfm</option>
-          </select></label
-        >
-        <label
-          >Section
-          <select id="section">
-            <option value="">All sections</option>
-          </select></label
-        >
+        <select id="suite" aria-label="Suite">
+          <option value="commonmark">CommonMark 0.31.2</option>
+          <option value="gfm">GitHub Flavored Markdown 0.29-gfm</option>
+        </select>
+        <select id="section" aria-label="Section">
+          <option value="">All sections</option>
+        </select>
         <label><input type="checkbox" id="failures" /> Failures only</label>
         <button id="expand" type="button" aria-controls="results" disabled>Expand all</button>
         <button id="collapse" type="button" aria-controls="results" disabled>Collapse all</button>
