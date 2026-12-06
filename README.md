@@ -328,6 +328,7 @@ Pass options as the third argument, such as `byMDviewer(target, markdown, { brea
 
 | Option              | Default             | Meaning                                                                                                                             |
 | ------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `dialect`           | `"gfm"`             | Use `"commonmark"` for core syntax or `"gfm"` to also enable GitHub Flavored Markdown extensions.                                   |
 | `withLinks`         | `true`              | Render links, autolinks, bare URLs, and email addresses.                                                                            |
 | `withImages`        | `true`              | Render supported images.                                                                                                            |
 | `withTables`        | `true`              | Render GFM-style tables.                                                                                                            |
@@ -367,7 +368,9 @@ Controls use monospace by default; override `--by-view-controls-font` to change 
 
 ### Supported Markdown
 
-The viewer supports ATX and Setext headings, thematic breaks, nested quotes and lists, indented and fenced code, code spans, emphasis, links and images (including reference definitions), escapes, character references, and hard and soft line breaks. A leading tab can start an indented code block. Tabs inside a paragraph stay in the text.
+Both modes support ATX and Setext headings, thematic breaks, nested quotes and lists, indented and fenced code, code spans, emphasis, links and images (including reference definitions), escapes, character references, and hard and soft line breaks. A leading tab can start an indented code block. Tabs inside a paragraph stay in the text.
+
+The default adds aligned GFM tables, read-only task checkboxes, strikethrough, and bare URL and email links.
 
 Rendering normalizes CR/LF/CRLF and removes a leading BOM; Shift+Copy retains the original Markdown. Full-document rendering is synchronous and has no document-size limit. Bound large documents in the calling application; the inline parser's limit below does not cap the renderer.
 
@@ -434,7 +437,7 @@ const tokens = byMDviewer.parseInline("A **small** document.");
 // The strong token covers [2, 11), with its body at [4, 9).
 ```
 
-`byMDviewer.scanLine(line, context = {}, nextLine = "")` classifies an editing line and returns `type`, `bodyFrom`, `bodyTo`, and `state`. Pass the preceding result's `state` as `context`; `nextLine` enables table-header detection. Fences carry their marker and length; tables expose trimmed cell ranges. Complex nested constructs return `source` so an editor can preserve them literally. This lightweight scanner supports incremental editing; use `byMDviewer()` for complete document rendering.
+`byMDviewer.scanLine(line, context = {}, nextLine = "", options = {})` classifies an editing line and returns `type`, `bodyFrom`, `bodyTo`, and `state`. Pass the preceding result's `state` as `context`; `nextLine` enables table-header detection. Pass `{ dialect: "commonmark" }` as the fourth argument to scan with core list and paragraph rules. Fences carry their marker and length; tables expose trimmed cell ranges. Complex nested constructs return `source` so an editor can preserve them literally. This lightweight scanner supports incremental editing; use `byMDviewer()` for complete document rendering.
 
 ```javascript
 const opening = byMDviewer.scanLine("~~~js");

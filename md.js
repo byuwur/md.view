@@ -830,7 +830,7 @@
           }
         }
       }
-      if (withLinks) {
+      if (withLinks && options.dialect !== "commonmark") {
         const rest = text.slice(i),
           url = rest.match(/^(?:https?:\/\/|www\.(?=[\w.-]+\.[\w-]+))[^\s<>"']+/i);
         const previous = i > 0 ? text[i - 1] : "";
@@ -859,7 +859,7 @@
           continue;
         }
       }
-      if (char === "*" || char === "_" || (char === "~" && withStrikethrough)) {
+      if (char === "*" || char === "_" || (char === "~" && withStrikethrough && options.dialect !== "commonmark")) {
         const length = markerRun(text, i);
         if (char === "~" && length > 2) {
           i += length;
@@ -1196,7 +1196,7 @@
   };
 
   /** GFM requires the header and delimiter rows to have equal cell counts. */
-  const isTableHeader = (line, next, options) => options.withTables && next && line.includes("|") && parseTableDelimiter(next)?.length === tableCells(line).length;
+  const isTableHeader = (line, next, options) => options.dialect !== "commonmark" && options.withTables && next && line.includes("|") && parseTableDelimiter(next)?.length === tableCells(line).length;
 
   /**
    * Determines whether a line begins a new
@@ -1297,7 +1297,8 @@
    * Scan one physical line; the caller carries the previous result's state forward.
    * Look ahead only for table headers. This is an editing classifier, not the full block renderer.
    */
-  const scanLine = (text, context = {}, next = "") => {
+  const scanLine = (text, context = {}, next = "", options = {}) => {
+    const gfm = options.dialect !== "commonmark";
     const result = {
       type: "paragraph",
       bodyFrom: 0,
@@ -1346,18 +1347,19 @@
       result.bodyFrom = text.match(/^ {0,3}> ?/)[0].length;
       return result;
     }
-    if (context.table && parseTableDelimiter(text)) {
+    if (gfm && context.table && parseTableDelimiter(text)) {
       result.type = "tableDelimiter";
       result.state.table = context.table;
       return result;
     }
-    if (text.includes("|") && parseTableDelimiter(next)) {
+    // The editor also needs cell ranges for incomplete tables while the source is being typed.
+    if (gfm && text.includes("|") && parseTableDelimiter(next)) {
       result.type = "tableHeader";
       result.cells = tableCells(text);
       result.state.table = result.cells.length;
       return result;
     }
-    if (context.table && text.includes("|") && !startsBlock([text], 0, { withTables: false })) {
+    if (gfm && context.table && text.includes("|") && !startsBlock([text], 0, { withTables: false })) {
       result.type = "tableRow";
       result.cells = tableCells(text);
       result.state.table = context.table;
@@ -1372,7 +1374,7 @@
       result.type = list.ordered ? "ordered" : "bullet";
       result.number = list.start;
       result.bodyFrom = text.length - list.content.length;
-      const task = list.content.match(/^\[([ xX])\]\s+/);
+      const task = gfm && list.content.match(/^\[([ xX])\]\s+/);
       if (task) {
         result.type = "task";
         result.checked = task[1].toLowerCase() === "x";
@@ -1635,7 +1637,7 @@
       betweenItems = separated;
       const li = document.createElement("li");
       li.className = "byMDlistItem";
-      const taskMatch = options.withTasks ? itemLines[0]?.match(/^\[([ xX])\]\s+(.*)$/) : null;
+      const taskMatch = options.dialect !== "commonmark" && options.withTasks ? itemLines[0]?.match(/^\[([ xX])\]\s+(.*)$/) : null;
       if (taskMatch) {
         li.classList.add("byMDtask");
         const checkbox = document.createElement("input");
@@ -1776,6 +1778,7 @@
    * @param {Object} [options]
    *
    * @param {string} [options.baseURL] - Absolute HTTP(S) document URL for links and images in supplied text.
+   * @param {"gfm"|"commonmark"} [options.dialect="gfm"]
    * @param {boolean} [options.withLinks=true]
    * @param {boolean} [options.withImages=true]
    * @param {boolean} [options.withTables=true]
@@ -1830,6 +1833,7 @@
       ...otherOptions
     } = options ?? {};
     options = {
+      dialect: "gfm",
       headingIdPrefix: "",
       linkTarget: "_blank",
       controlsSize: "regular",
@@ -1953,6 +1957,7 @@
         if ("headingIdPrefix" in changes && typeof changes.headingIdPrefix !== "string") throw new TypeError("headingIdPrefix must be a string.");
         const redraw = [
           "baseURL",
+          "dialect",
           "withLinks",
           "withImages",
           "withTables",
@@ -1987,14 +1992,16 @@
    * @param {string} source Current source line.
    * @param {Object} [context] Previous scan result's state, or an empty object for a fresh document.
    * @param {string} [next] Next source line, used to recognize table headers.
+   * @param {Object} [options] A dialect shared with the renderer and inline parser.
    * @returns {Object} Line type, source ranges, and state for the following line.
    * @throws {TypeError} A supplied line is not a string.
    */
-  byMDviewer.scanLine = (source, context = {}, next = "") => {
+  byMDviewer.scanLine = (source, context = {}, next = "", options = {}) => {
     if (typeof source !== "string" || typeof next !== "string") throw new TypeError("byMDviewer.scanLine: lines must be strings.");
-    return scanLine(source, context, next);
+    return scanLine(source, context, next, options);
   };
   // ===== EXPORT =====
+  byMDviewer.dialects = Object.freeze(["gfm", "commonmark"]);
   global.byMDviewer = byMDviewer;
   byMDviewer.initialized = true;
 })(typeof window !== "undefined" ? window : this);

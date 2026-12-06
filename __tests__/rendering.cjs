@@ -61,6 +61,20 @@ test("MD library", { timeout: 30000 }, async (t) => {
     });
   });
 
+  await t.test("switches dialects on the mounted document and keeps feature options", async () => {
+    const snapshot = await page.evaluate(() => {
+      const source = "Setext\n======\n\nwww.example.org ~~gone~~\n\n- [x] task\n\nA | B\n--- | ---\nx | y\n\n\tlet n = 1;\n";
+      const viewer = byMDviewer(root, source, { codeHighlighting: false });
+      const count = () => Array.from(["h1", "table", "input", "del", "p a", "pre code"], (selector) => root.querySelectorAll(selector).length);
+      const gfm = count();
+      viewer.setOptions({ dialect: "commonmark" });
+      const commonmark = count();
+      viewer.setOptions({ dialect: "gfm", withTables: false });
+      return [gfm, commonmark, count(), root.querySelector("pre code").textContent];
+    });
+    assert.deepEqual(snapshot, [[1, 1, 1, 1, 1, 1], [1, 0, 0, 0, 0, 1], [1, 0, 1, 1, 1, 1], "let n = 1;\n"]);
+  });
+
   await t.test("forward references share document scope and preserve text in code", async () => {
     const source = ["# [Guide][doc]", "", "[![Icon][icon]][doc]", "", "    [doc]: /wrong", "", '> [DOC]: /guide "Guide title"', "", "[doc]: /duplicate", "[icon]: /icon.svg", "", "[unused]"].join("\n");
     await page.evaluate((source) => byMDviewer(root, source, { codeHighlighting: false }), source);

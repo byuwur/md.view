@@ -86,6 +86,8 @@ export interface ScannedLine {
 export type Value = string | URLSource | HTMLElement | null;
 
 export interface Options {
+  /** Markdown syntax used by the renderer. @default "gfm" */
+  dialect?: "gfm" | "commonmark";
   /** Resolve relative links and images in supplied Markdown against this absolute HTTP(S) URL. */
   baseURL?: string;
   /** Treat URL-shaped strings as literal content. */
@@ -149,8 +151,9 @@ export const byMDviewer: {
   (host: HTMLElement, value?: Value, options?: Options): Controller;
   readonly VERSION: string;
   readonly initialized: true;
-  parseInline(source: string, options?: Pick<Options, "withLinks" | "withImages" | "withStrikethrough">): InlineToken[];
-  scanLine(source: string, context?: Partial<ScanState>, nextLine?: string): ScannedLine;
+  readonly dialects: readonly ("gfm" | "commonmark")[];
+  parseInline(source: string, options?: Pick<Options, "dialect" | "withLinks" | "withImages" | "withStrikethrough">): InlineToken[];
+  scanLine(source: string, context?: Partial<ScanState>, nextLine?: string, options?: Pick<Options, "dialect">): ScannedLine;
 };
 export default byMDviewer;
 
