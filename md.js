@@ -22,6 +22,7 @@
   // ===== CONSTANTS =====
   // CommonMark backslash escapes cover the four ASCII punctuation ranges, including the backtick at 0x60.
   const ESCAPABLE = /[!-/:-@[-\x60{-~]/;
+  const TIGHT_LISTS = Symbol("tightLists");
 
   const SAFE_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:", "ftp:", "ftps:", "xmpp:"]);
 
@@ -1061,6 +1062,7 @@
    * @returns {boolean}
    */
   const isHorizontalRule = (line) => {
+    if (getIndent(line) > 3) return false;
     const value = line.trim();
     if (!value) return false;
     return /^(?:\*\s*){3,}$/.test(value) || /^(?:-\s*){3,}$/.test(value) || /^(?:_\s*){3,}$/.test(value);
@@ -1073,17 +1075,22 @@
    * @return {{indent:number,ordered:boolean,start:number,contentIndent:number,content:string}|null}
    */
   const matchListItem = (line) => {
-    const match = line.match(/^(\s*)([-+*]|(\d+)[.)])\s+(.*)$/);
+    // Capture indent, marker, padding and item text separately. Ordered markers allow one to nine digits followed by a period or parenthesis.
+    const match = /^( {0,3})([-+*]|(\d{1,9})[.)])(?=[ \t]|$)([ \t]*)(.*)$/.exec(line);
     if (!match) return null;
     const indent = getIndent(match[1]);
     const marker = match[2];
     const ordered = /^\d/.test(marker);
+    const offset = indent + marker.length;
+    const padding = getIndent(" ".repeat(offset) + match[4]) - offset;
+    const width = !match[5] || padding > 4 ? 1 : padding;
     return {
       indent,
       ordered,
       start: ordered ? Number(match[3]) : 1,
-      contentIndent: indent + marker.length + 1,
-      content: match[4]
+      marker: marker.at(-1),
+      contentIndent: offset + width,
+      content: " ".repeat(Math.max(0, padding - width)) + match[5]
     };
   };
 
@@ -1182,7 +1189,8 @@
     if (/^ {0,3}#{1,6}(?:\s+|$)/.test(line)) return true;
     if (/^ {0,3}>/.test(line)) return true;
     if (isHorizontalRule(line)) return true;
-    if (matchListItem(line)) return true;
+    const item = matchListItem(line);
+    if (item?.content.trim() && (!item.ordered || item.start === 1)) return true;
     if (options.withTables && index + 1 < lines.length && line.includes("|") && parseTableDelimiter(lines[index + 1])) return true;
     return false;
   };
@@ -1193,24 +1201,32 @@
    * @param {number} start - Opening line index.
    * @return {{lines: string[], next: number}} Quote content and first following line.
    */
-  const readBlockquote = (lines, start) => {
-    const quoteLines = [];
-    let index = start;
-    while (index < lines.length) {
-      const match = lines[index].match(/^ {0,3}> ?(.*)$/);
+  const readBlockquote = (lines, start, options) => {
+    const quoteLines = [],
+      lazy = new Set();
+    let next = start;
+    while (next < lines.length) {
+      const line = lines[next];
+      const match = /^( {0,3})>([ \t]*)(.*)$/.exec(line);
       if (match) {
-        quoteLines.push(match[1]);
-        index += 1;
-        continue;
+        const offset = match[1].length + 1;
+        const padding = getIndent(" ".repeat(offset) + match[2]) - offset;
+        quoteLines.push(" ".repeat(Math.max(0, padding - 1)) + match[3]);
+      } else {
+        if (!line.trim() || !canContinueParagraph(quoteLines) || startsBlock(lines, next, options)) break;
+        lazy.add(quoteLines.length);
+        quoteLines.push(line);
       }
-      if (!lines[index].trim() && index + 1 < lines.length && /^ {0,3}>/.test(lines[index + 1])) {
-        quoteLines.push("");
-        index += 1;
-        continue;
-      }
-      break;
+      next++;
     }
-    return { lines: quoteLines, next: index };
+    return { lines: quoteLines, next, lazy };
+  };
+
+  /** Only paragraph text can continue a quote or item without its container prefix. */
+  const canContinueParagraph = (lines) => {
+    const last = lines.at(-1) || "";
+    const leaf = last.replace(/^(?: {0,3}>[ \t]?)+/, "");
+    return !!leaf.trim() && getIndent(leaf) < 4 && !matchFence(leaf) && !isHorizontalRule(leaf) && !/^ {0,3}#{1,6}(?:\s|$)/.test(leaf);
   };
 
   /**
@@ -1222,59 +1238,34 @@
    */
   const readListItem = (lines, start, options) => {
     const item = matchListItem(lines[start]);
-    const baseIndent = item.indent;
-    const ordered = item.ordered;
     const itemLines = [item.content];
-    let next = start + 1;
+    let next = start + 1,
+      blank = !item.content.trim(),
+      separated = false;
     while (next < lines.length) {
       const line = lines[next];
-      const candidate = matchListItem(line);
-      // A sibling starts the next item.
-      // Another list at the same or lower indentation ends this list.
-      if (candidate) {
-        if (candidate.indent <= baseIndent) break;
-        itemLines.push(removeIndent(line, item.contentIndent));
-        next += 1;
-        continue;
-      }
-      // Keep blank-line handling strict so normal content after lists does not get swallowed.
       if (!line.trim()) {
-        let lookahead = next + 1;
-        while (lookahead < lines.length && !lines[lookahead].trim()) lookahead += 1;
-        if (lookahead >= lines.length) {
-          next = lookahead;
+        if (next === start + 1 && blank) {
+          next++;
+          separated = true;
           break;
         }
-        const afterBlank = matchListItem(lines[lookahead]);
-        if (afterBlank && afterBlank.indent === baseIndent && afterBlank.ordered === ordered) {
-          next = lookahead;
-          break;
-        }
-        if (getIndent(lines[lookahead]) > baseIndent) {
-          itemLines.push("");
-          next += 1;
-          continue;
-        }
-        // A blank line followed by normal unindented content ends the list.
-        next = lookahead;
-        break;
-      }
-      // Handle indented continuations and nested blocks.
-      if (getIndent(line) > baseIndent) {
+        itemLines.push("");
+        blank = true;
+      } else if (getIndent(line) >= item.contentIndent) {
         itemLines.push(removeIndent(line, item.contentIndent));
-        next += 1;
-        continue;
-      }
-      // Allow lazy continuation text inside a list item.
-      // A new block terminates the lazy continuation.
-      if (!startsBlock(lines, next, options)) {
+        blank = false;
+      } else {
+        if (blank || matchListItem(line) || startsBlock(lines, next, options) || !canContinueParagraph(itemLines)) {
+          separated = blank && next > start + 1;
+          break;
+        }
         itemLines.push(line);
-        next += 1;
-        continue;
       }
-      break;
+      next++;
     }
-    return { lines: itemLines, next };
+    while (itemLines.length && !itemLines.at(-1).trim()) itemLines.pop();
+    return { lines: itemLines, next, separated };
   };
 
   /**
@@ -1552,10 +1543,10 @@
    * @return {number}
    */
   const appendBlockquote = (parent, lines, start, options) => {
-    const { lines: quoteLines, next } = readBlockquote(lines, start);
+    const { lines: quoteLines, next, lazy } = readBlockquote(lines, start, options);
     const quote = document.createElement("blockquote");
     quote.className = "byMDblockquote";
-    renderBlocks(quote, quoteLines, options);
+    renderBlocks(quote, quoteLines, options, lazy);
     parent.appendChild(quote);
     return next;
   };
@@ -1573,37 +1564,41 @@
   const appendList = (parent, lines, start, options) => {
     const first = matchListItem(lines[start]);
     if (!first) return start;
-    const baseIndent = first.indent;
     const ordered = first.ordered;
     const list = document.createElement(ordered ? "ol" : "ul");
     list.className = "byMDlist";
     if (ordered && first.start !== 1) list.start = first.start;
-    let index = start;
+    let index = start,
+      loose = false,
+      betweenItems = false;
     while (index < lines.length) {
       const item = matchListItem(lines[index]);
-      if (!item || item.indent !== baseIndent || item.ordered !== ordered) break;
-      const { lines: itemLines, next } = readListItem(lines, index, options);
+      if (!item || item.marker !== first.marker || isHorizontalRule(lines[index])) break;
+      if (betweenItems) loose = true;
+      const { lines: itemLines, next, separated } = readListItem(lines, index, options);
+      betweenItems = separated;
       const li = document.createElement("li");
       li.className = "byMDlistItem";
-      const taskMatch = options.withTasks ? itemLines[0].match(/^\[([ xX])\]\s+(.*)$/) : null;
+      const taskMatch = options.withTasks ? itemLines[0]?.match(/^\[([ xX])\]\s+(.*)$/) : null;
       if (taskMatch) {
         li.classList.add("byMDtask");
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
         checkbox.disabled = true;
-        checkbox.checked = taskMatch[1].toLowerCase() === "x";
+        checkbox.defaultChecked = taskMatch[1].toLowerCase() === "x";
         checkbox.className = "byMDtaskCheckbox";
         checkbox.setAttribute("aria-label", checkbox.checked ? "Completed task" : "Incomplete task");
-        li.appendChild(checkbox);
+        li.append(checkbox, " ");
         const content = document.createElement("div");
         content.className = "byMDtaskContent";
         itemLines[0] = taskMatch[2];
-        renderBlocks(content, itemLines, options);
+        if (renderBlocks(content, itemLines, options)) loose = true;
         li.appendChild(content);
-      } else renderBlocks(li, itemLines, options);
+      } else if (renderBlocks(li, itemLines, options)) loose = true;
       list.appendChild(li);
       index = next;
     }
+    if (!loose) options[TIGHT_LISTS].push(list);
     parent.appendChild(list);
     return index;
   };
@@ -1614,17 +1609,19 @@
    * @param {Node} parent
    * @param {string[]} lines
    * @param {Object} options
-   * @returns {void}
+   * @returns {boolean} Whether direct children were separated by a blank line.
    */
-  function renderBlocks(parent, lines, options) {
+  function renderBlocks(parent, lines, options, lazy) {
     lines = stripComments(lines, options);
+    let loose = false;
     for (let index = 0; index < lines.length; ) {
       const line = lines[index];
       // Skip blank lines.
-      if (!line.trim()) {
+      if (!line.trim() || /^ {0,3}\[\/\/\]:\s*#\s*(?:\(.*\)|".*"|'.*')\s*$/.test(line)) {
         index += 1;
         continue;
       }
+      if (index && !lines[index - 1].trim() && parent.firstChild) loose = true;
       // Render fenced code.
       if (matchFence(line)) {
         index = appendFencedCode(parent, lines, index, options);
@@ -1676,7 +1673,7 @@
       let underline;
       while (next < lines.length && lines[next].trim()) {
         // A setext underline contains only one kind of marker, equals signs or dashes, after up to three spaces of indent.
-        underline = /^ {0,3}(=+|-+)[ \t]*$/.exec(lines[next]);
+        underline = !lazy?.has(next) && /^ {0,3}(=+|-+)[ \t]*$/.exec(lines[next]);
         if (underline || startsBlock(lines, next, options)) break;
         paragraphLines.push(lines[next++].trimStart());
       }
@@ -1689,6 +1686,7 @@
       }
       index = next;
     }
+    return loose;
   }
 
   // ===== PUBLIC API =====
@@ -1829,9 +1827,17 @@
     const renderContent = () => {
       content.replaceChildren();
       options[HEADING_IDS] = Object.create(null);
+      options[TIGHT_LISTS] = [];
       const lines = normalized.split("\n");
       if (lines.at(-1) === "") lines.pop();
       renderBlocks(content, lines, options);
+      for (const list of options[TIGHT_LISTS]) {
+        for (const p of list.querySelectorAll(":scope > li > p, :scope > li > .byMDtaskContent > p")) {
+          while (p.firstChild) p.before(p.firstChild);
+          p.remove();
+        }
+      }
+      options[TIGHT_LISTS] = [];
       for (const heading of content.querySelectorAll(".byMDheading")) heading.id = options.headingIdPrefix + headingId(heading.textContent, options);
       // Resolve forward links after every heading has its final slug. Host-page anchors stay intact.
       if (options.headingIdPrefix) {
