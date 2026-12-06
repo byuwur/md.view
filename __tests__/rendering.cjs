@@ -61,6 +61,18 @@ test("MD library", { timeout: 30000 }, async (t) => {
     });
   });
 
+  await t.test("forward references share document scope and preserve text in code", async () => {
+    const source = ["# [Guide][doc]", "", "[![Icon][icon]][doc]", "", "    [doc]: /wrong", "", '> [DOC]: /guide "Guide title"', "", "[doc]: /duplicate", "[icon]: /icon.svg", "", "[unused]"].join("\n");
+    await page.evaluate((source) => byMDviewer(root, source, { codeHighlighting: false }), source);
+    assert.deepEqual(await page.locator(".byMDcontent a").evaluateAll((links) => links.map((a) => [a.getAttribute("href"), a.title])), [
+      ["/guide", "Guide title"],
+      ["/guide", "Guide title"]
+    ]);
+    assert.equal(await page.locator("a img").getAttribute("src"), "/icon.svg");
+    assert.equal(await page.locator("pre code").textContent(), "[doc]: /wrong\n");
+    assert.equal(await page.locator(".byMDcontent p").last().textContent(), "[unused]");
+  });
+
   await t.test("bare links retain balanced delimiters and leave trailing punctuation in the text", async () => {
     const url = "https://example.test/a(b)[c]";
     for (const suffix of ["))", "]]!"]) {

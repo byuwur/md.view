@@ -22,6 +22,8 @@
   // ===== CONSTANTS =====
   // CommonMark backslash escapes cover the four ASCII punctuation ranges, including the backtick at 0x60.
   const ESCAPABLE = /[!-/:-@[-\x60{-~]/;
+  const REFERENCES = Symbol("references");
+  const INLINE_QUEUE = Symbol("inlineQueue");
   const TIGHT_LISTS = Symbol("tightLists");
 
   const SAFE_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:", "ftp:", "ftps:", "xmpp:"]);
@@ -765,6 +767,13 @@
             end = findClosingParen(text, i + 1);
             if (end !== -1) destination = parseDestination(text.slice(i + 2, end));
           }
+          if (!destination && options[REFERENCES]?.size) {
+            // Read the bracketed reference label in one bounded scan. A backslash can quote a bracket that would otherwise end the label.
+            const explicit = text[i + 1] === "[" ? /^\[((?:\\.|[^\[\]\\]){0,999})\]/.exec(text.slice(i + 1)) : null;
+            const label = explicit?.[1] || text.slice(opener.open + 1, i);
+            destination = options[REFERENCES].get(referenceKey(label));
+            end = i + (explicit?.[0].length || 0);
+          }
           if (destination && isSafeUrl(destination.url, opener.image)) {
             literal(i);
             const label = tokens.splice(opener.index + 1);
@@ -1387,8 +1396,11 @@
   };
 
   // Render the shared inline tokens with DOM methods; source is never interpreted as HTML.
-  const appendInline = (parent, text, options) => {
-    // Queue one atomic batch. Parsing must finish before retained entries and parser indices advance.
+  const appendInline = (parent, text, options, rawBlock = false) => {
+    if (!rawBlock && options[INLINE_QUEUE]) {
+      options[INLINE_QUEUE].push([parent, text]);
+      return;
+    }
     const append = (target, tokens) => {
       for (const token of tokens) {
         if (["text", "escape", "entity"].includes(token.type)) {
@@ -1424,9 +1436,33 @@
         } else if (token.children) append(element, token.children);
       }
     };
-    append(parent, inlineTokens(text, options, true));
+    append(parent, inlineTokens(text, options, true, rawBlock));
   };
 
+  /** Normalize reference labels using Unicode case folding and Markdown whitespace. */
+  const referenceKey = (label) => label.trim().replace(/\s+/g, " ").toLowerCase().toUpperCase();
+
+  /** Remove leading definitions from a paragraph and register their first document-wide targets. */
+  const consumeDefinitions = (source, references) => {
+    while (source[0] === "[") {
+      // Read the reference label through its colon, allowing escaped brackets and at most one line break before the destination.
+      const label = /^\[((?:\\[^\n]|[^\[\]\\]){1,999})\]:[ \t]*(?:\n[ \t]*)?/.exec(source);
+      if (!label || !label[1].trim()) break;
+      const rest = source.slice(label[0].length);
+      const target = /^(<(?:\\.|[^<>\n\\])*>|(?:\\.|[^\s\\])+)/.exec(rest);
+      if (!target) break;
+      const after = rest.slice(target[0].length);
+      const title = /^[ \t\n]+("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))[ \t]*(?:\n|$)/.exec(after);
+      const end = title || /^[ \t]*(?:\n|$)/.exec(after);
+      if (!end) break;
+      const dest = parseDestination(target[0] + (title ? " " + title[1] : ""));
+      if (!dest) break;
+      const key = referenceKey(label[1]);
+      if (!references.has(key)) references.set(key, dest);
+      source = after.slice(end[0].length);
+    }
+    return source;
+  };
 
   /**
    * Renders a Markdown table.
@@ -1685,6 +1721,8 @@
         paragraphLines.push(lines[next++].trimStart());
       }
       let source = paragraphLines.join("\n");
+      // Reference definitions belong to the whole document, even when nested in a container.
+      source = consumeDefinitions(source, options[REFERENCES]);
       if (source) {
         const element = underline ? node(underline[1][0] === "=" ? "h1" : "h2", "byMDheading") : node("p", "byMDparagraph");
         appendInline(element, source.trimEnd(), options);
@@ -1834,10 +1872,15 @@
     const renderContent = () => {
       content.replaceChildren();
       options[HEADING_IDS] = Object.create(null);
+      options[REFERENCES] = new Map();
       options[TIGHT_LISTS] = [];
+      options[INLINE_QUEUE] = normalized.includes("]:") ? [] : null;
       const lines = normalized.split("\n");
       if (lines.at(-1) === "") lines.pop();
       renderBlocks(content, lines, options);
+      const pending = options[INLINE_QUEUE];
+      options[INLINE_QUEUE] = null;
+      if (pending) for (const [parent, text] of pending) appendInline(parent, text, options);
       for (const list of options[TIGHT_LISTS]) {
         for (const p of list.querySelectorAll(":scope > li > p, :scope > li > .byMDtaskContent > p")) {
           while (p.firstChild) p.before(p.firstChild);
