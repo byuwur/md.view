@@ -370,7 +370,7 @@ Controls use monospace by default; override `--by-view-controls-font` to change 
 
 Both modes support ATX and Setext headings, thematic breaks, nested quotes and lists, indented and fenced code, code spans, emphasis, links and images (including reference definitions), escapes, character references, and hard and soft line breaks. A leading tab can start an indented code block. Tabs inside a paragraph stay in the text.
 
-The default adds aligned GFM tables, read-only task checkboxes, strikethrough, and bare URL and email links.
+The default adds aligned GFM tables, read-only task checkboxes, strikethrough, and bare URL and email links. Both modes use the viewer’s README HTML and URL rules below.
 
 Rendering normalizes CR/LF/CRLF and removes a leading BOM; Shift+Copy retains the original Markdown. Full-document rendering is synchronous and has no document-size limit. Bound large documents in the calling application; the inline parser's limit below does not cap the renderer.
 
@@ -422,7 +422,7 @@ The playground pins its CODE dependency to a numbered release; documentation exa
 
 Links accept relative paths, anchors, and `http`, `https`, `ftp`, `ftps`, `mailto`, `tel`, or `xmpp`. Links/images reject executable schemes including `javascript:` and `data:`.
 
-Raw HTML is displayed as text. Comments and document markers such as `[//]: # "OPTIONAL:SECTION"` are hidden except inside code.
+Use `<br>` for an inline break or `<img>` for a sized image, including an icon in a heading. Images accept `src`, `alt`, `title`, and integer pixel `width` and `height`. They follow the same URL and `withImages` rules as Markdown images. Links written as `<a>` accept `href` and `title`. Inline formatting supports `kbd`, `sub`, `sup`, `b`, `strong`, `i`, `em`, `ins`, `del`, `s`, `mark`, and `code`. Common block elements include `p`, `div`, `blockquote`, `pre`, `table`, `thead`, `tbody`, `tr`, `th`, and `td`. Use `align="left"`, `"center"`, or `"right"` on `p`, `div`, `th`, or `td`. A raw `pre` also accepts `language`. Unsupported opening tags appear as text. HTML inside code stays literal. Comments and document markers such as `[//]: # "OPTIONAL:SECTION"` are hidden except inside code.
 
 #### Source ranges for editing
 

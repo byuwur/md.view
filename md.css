@@ -212,9 +212,11 @@
 }
 .byMDimage {
   max-width: 100%;
-  height: auto;
   box-sizing: content-box;
   background: var(--_view-surface);
+}
+.byMDimage:not([height]) {
+  height: auto;
 }
 .byMDimage[data-size="original"] {
   width: auto;

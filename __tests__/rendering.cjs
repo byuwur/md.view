@@ -87,6 +87,59 @@ test("MD library", { timeout: 30000 }, async (t) => {
     assert.equal(await page.locator(".byMDcontent p").last().textContent(), "[unused]");
   });
 
+  await t.test("renders a linked README badge, literal HTML blocks and inline formatting", async () => {
+    const source = [
+      '<p align="center"><a href="/project"><img src="./badge.svg" alt="Badge"></a></p>',
+      "",
+      "Press <kbd>Ctrl</kbd> + <kbd>S</kbd> for H<sub>2</sub>O.",
+      "",
+      "<div>",
+      "*literal*",
+      "",
+      "**Markdown**",
+      "",
+      "</div>",
+      "",
+      '<kbd class="foreign">Label</kbd>',
+      "",
+      "# After"
+    ].join("\n");
+    await page.evaluate((source) => byMDviewer(root, source), source);
+    const content = page.locator(".byMDcontent");
+    assert.equal(await content.locator("p[align=center] a img").getAttribute("alt"), "Badge");
+    assert.equal(await content.locator("kbd").count(), 2);
+    assert.equal(await content.locator("sub").textContent(), "2");
+    assert.match(await content.locator("div:has(> p strong)").textContent(), /\*literal\*/);
+    assert.equal(await content.locator("div > p > strong").textContent(), "Markdown");
+    assert.equal(await content.locator('[class="foreign"]').count(), 0);
+    assert.equal(await content.locator(":scope > h1").textContent(), "After");
+  });
+
+  await t.test("balanced HTML preserves code presentation, comments and text that looks like markup", async () => {
+    const result = await page.evaluate(() => {
+      const source = ["Use <kbd>Enter</kbd>. <!-- <img src='comment.png'> -->", "", '`<template data-md-node="0"></template>`', "", "```txt", "<img src='code.png'>", "```", "", "<script>", "<img src='literal.png'>", "</script>", ""].join(
+        "\n"
+      );
+      const highlighter = window.byCODEviewer;
+      const span = document.createElement("span");
+      try {
+        window.byCODEviewer = {
+          highlight(text) {
+            span.textContent = text;
+            return span;
+          }
+        };
+        byMDviewer(root, source);
+        const content = root.querySelector(".byMDcontent");
+        return [content.querySelector("pre span") === span, content.querySelectorAll("img,template,script").length, content.querySelector("p code").textContent, document.createTreeWalker(content, NodeFilter.SHOW_COMMENT).nextNode().data];
+      } finally {
+        if (highlighter) window.byCODEviewer = highlighter;
+        else delete window.byCODEviewer;
+      }
+    });
+    assert.deepEqual(result, [true, 0, '<template data-md-node="0"></template>', " <img src='comment.png'> "]);
+  });
+
   await t.test("bare links retain balanced delimiters and leave trailing punctuation in the text", async () => {
     const url = "https://example.test/a(b)[c]";
     for (const suffix of ["))", "]]!"]) {

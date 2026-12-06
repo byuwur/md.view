@@ -26,6 +26,7 @@
   const INLINE_QUEUE = Symbol("inlineQueue");
   const TIGHT_LISTS = Symbol("tightLists");
   const SOURCE_BASE = Symbol("sourceBase");
+  const HTML_TAGS = Symbol("htmlTags");
 
   const SAFE_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:", "ftp:", "ftps:", "xmpp:"]);
 
@@ -693,9 +694,49 @@
     return value.slice(0, end);
   };
 
+  /** Accept only README formatting elements and their supported attributes. */
+  const readInlineHTML = (source, withImages, withLinks) => {
+    const simple = /^<(\/?)(kbd|sub|sup|b|strong|i|em|ins|del|s|mark|code|a|p|div|pre|table|thead|tbody|tr|th|td|blockquote)[ \t]*>/i.exec(source);
+    if (simple && (simple[2].toLowerCase() !== "a" || withLinks)) {
+      return { length: simple[0].length, type: simple[1] ? "htmlClose" : "htmlOpen", tag: simple[2].toLowerCase() };
+    }
+    const br = /^<br[ \t]*\/?>/i.exec(source);
+    if (br) return { length: br[0].length, type: "br" };
+    const name = /^<(a|img|p|div|pre|th|td)(?=[ \t\n])/i.exec(source)?.[1].toLowerCase();
+    if (!name || (name === "img" && !withImages) || (name === "a" && !withLinks)) return null;
+    // Read one attribute at the current offset, keeping the value from its double-quoted, single-quoted or unquoted capture.
+    const attribute = /[ \t\n]+([a-z]+)[ \t\n]*=[ \t\n]*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))/iy;
+    const allowed = name === "img" ? ["src", "alt", "title", "width", "height"] : name === "a" ? ["href", "title"] : name === "pre" ? ["language"] : ["align"];
+    const attrs = Object.create(null);
+    let end = name.length + 1;
+    for (;;) {
+      attribute.lastIndex = end;
+      const match = attribute.exec(source);
+      if (!match) break;
+      const key = match[1].toLowerCase();
+      if (!allowed.includes(key) || Object.hasOwn(attrs, key)) return null;
+      attrs[key] = (match[2] ?? match[3] ?? match[4]).replace(/&(?:\w+|#\d+|#x[\da-f]+);/gi, (value) => decodeEntity(value) ?? value);
+      end = attribute.lastIndex;
+    }
+    const close = source.slice(end).match(/^[ \t]*\/?>/);
+    if (!close) return null;
+    if (name !== "a" && name !== "img") {
+      if (attrs.align && !/^(?:left|center|right)$/i.test(attrs.align)) return null;
+      return { length: end + close[0].length, type: "htmlOpen", tag: name, align: attrs.align, language: attrs.language };
+    }
+    if (name === "a") {
+      if (attrs.href !== undefined && !isSafeUrl(attrs.href)) return null;
+      return { length: end + close[0].length, type: "htmlOpen", tag: name, url: attrs.href, title: attrs.title };
+    }
+    if (!isSafeUrl(attrs.src, true)) return null;
+    if ([attrs.width, attrs.height].some((value) => value !== undefined && !/^\d+$/.test(value))) return null;
+    return { length: end + close[0].length, type: "image", rawHTML: true, url: attrs.src, text: attrs.alt, title: attrs.title, width: attrs.width, height: attrs.height };
+  };
+
   /**
    * One inline grammar serves rendering and editing. Ranges include delimiters; body ranges exclude them.
    * UTF-16 offsets stay relative to the original argument, including recursively parsed children.
+   * Viewer-only HTML leaves the editor's public source ranges unchanged.
    */
   const inlineTokens = (text, options = {}, renderHTML = false, rawBlock = false) => {
     const { withImages = true, withLinks = true, withStrikethrough = true } = options;
@@ -729,6 +770,35 @@
     };
     for (let i = 0; i < text.length; ) {
       const char = text[i];
+      if (renderHTML && text.startsWith("<!--", i)) {
+        // Consume a comment through its first terminator or end of input, including the short empty-comment forms.
+        const match = /^<!--(?:-?>|[\s\S]*?(?:-->|$))/.exec(text.slice(i))[0];
+        literal(i);
+        tokens.push({ type: "comment", text: match === "<!-->" || match === "<!--->" ? "" : match.slice(4).replace(/-->$/, ""), from: i, to: i + match.length });
+        i += match.length;
+        start = i;
+        continue;
+      }
+      if (renderHTML && char === "<") {
+        const html = readInlineHTML(text.slice(i), withImages, withLinks);
+        if (html) {
+          literal(i);
+          tokens.push({ ...html, from: i, to: i + html.length });
+          i += html.length;
+          start = i;
+          continue;
+        }
+        // Unsupported tags remain literal, including Markdown punctuation inside their attributes.
+        const tag = /^<\/?[a-z][a-z\d-]*(?:\s+[a-z_:][\w.:-]*(?:\s*=\s*(?:'[^']*'|"[^"]*"|[^\s"'=<>\x60]+))?)*\s*\/?>/i.exec(text.slice(i));
+        if (tag) {
+          i += tag[0].length;
+          continue;
+        }
+      }
+      if (rawBlock && char !== "&") {
+        i++;
+        continue;
+      }
       if (renderHTML && (char === "\\" || char === " " || char === "\n")) {
         const spaces = char === " " ? markerRun(text, i) : 0;
         if (spaces && text[i + spaces] !== "\n") {
@@ -978,101 +1048,60 @@
     return ranges;
   };
 
-  /**
-   * Removes HTML comments and hidden markers while preserving code content and image sizes.
-   * Raw HTML is not rendered by MD.view, but Markdown comments should remain invisible.
-   *
-   * @param {string[]} lines - Source lines at the current nesting level.
-   * @param {Object} options - Renderer options used to detect container boundaries.
-   * @return {string[]} Lines with comments outside code removed.
-   */
-  const stripComments = (lines, options) => {
+  // Keep multiline inline comments together so block markers inside them stay hidden.
+  // Fenced code, indented code and container contents are handled at their own level.
+  const commentLines = (lines, options) => {
     const output = [];
-    let inComment = false;
-    let fence = null;
     for (let index = 0; index < lines.length; index++) {
-      const line = lines[index];
-      // Preserve everything inside fenced code.
+      let line = lines[index];
+      let next = index + 1;
+      const fence = matchFence(line);
       if (fence) {
-        output.push(line);
-        if (fence.close.test(line)) fence = null;
+        const close = new RegExp("^ {0,3}" + fence[1][0] + "{" + fence[1].length + ",}[ \\t]*$");
+        while (next < lines.length && !close.test(lines[next])) next++;
+        if (next < lines.length) next++;
+      } else if (/^ {0,3}<!--/.test(line) && !/^ {0,3}<!---?>/.test(line)) {
+        while (!lines[next - 1].includes("-->") && next < lines.length) next++;
+      } else if (/^ {0,3}>/.test(line)) next = readBlockquote(lines, index, options).next;
+      else if (!isHorizontalRule(line) && matchListItem(line)) next = readListItem(lines, index, options).next;
+      if (fence || next > index + 1 || getIndent(line) >= 4 || /^ {0,3}<!--/.test(line)) {
+        for (let i = index; i < next; i++) output.push(lines[i]);
+        index = next - 1;
         continue;
       }
-      // Detect fenced code before looking for comments.
-      if (!inComment) {
-        const opening = matchFence(line);
-        if (opening) {
-          const marker = opening[1][0];
-          const minimumLength = opening[1].length;
-          fence = {
-            close: new RegExp(`^ {0,3}${marker === "`" ? "`" : "~"}{${minimumLength},}\\s*$`)
-          };
-          output.push(line);
+      for (let i = 0; i < line.length; ) {
+        if (line[i] === "\\") {
+          i += 2;
           continue;
         }
-      }
-      // Containers keep their raw content until prefixes/indentation are removed.
-      if (!inComment) {
-        let next;
-        if (/^ {0,3}>/.test(line)) next = readBlockquote(lines, index).next;
-        else if (!isHorizontalRule(line) && matchListItem(line)) next = readListItem(lines, index, options).next;
-        if (next !== undefined) {
-          for (let cursor = index; cursor < next; cursor++) output.push(lines[cursor]);
-          index = next - 1;
+        if (line[i] === "`") {
+          const run = markerRun(line, i);
+          const end = findClosingCodeRun(line, i + run, run);
+          i = end < 0 ? i + run : end + run;
           continue;
         }
-      }
-      let cursor = 0;
-      let visible = "";
-      const imageSizes = line.includes("bymd:size=") ? imageSizeComments(line, options) : null;
-      while (cursor < line.length) {
-        // Continue consuming a multiline HTML comment.
-        if (inComment) {
-          const close = line.indexOf("-->", cursor);
-          if (close === -1) {
-            cursor = line.length;
-            break;
+        if (!line.startsWith("<!--", i)) {
+          i++;
+          continue;
+        }
+        if (line.startsWith("<!-->", i) || line.startsWith("<!--->", i)) {
+          i += line[i + 4] === ">" ? 5 : 6;
+          continue;
+        }
+        let end = line.indexOf("-->", i + 4);
+        if (end < 0) {
+          const rest = [];
+          while (++index < lines.length) {
+            rest.push(lines[index]);
+            if (lines[index].includes("-->")) break;
           }
-          inComment = false;
-          cursor = close + 3;
-          continue;
+          const offset = line.length;
+          line += "\n" + rest.join("\n");
+          end = line.indexOf("-->", offset);
         }
-        // Preserve escaped backticks as literal Markdown.
-        if (line[cursor] === "\\" && line[cursor + 1] === "`") {
-          visible += line.slice(cursor, cursor + 2);
-          cursor += 2;
-          continue;
-        }
-        // Preserve complete inline code spans before looking for comments inside them.
-        if (line[cursor] === "`") {
-          const run = markerRun(line, cursor);
-          const close = findClosingCodeRun(line, cursor + run, run);
-
-          if (close !== -1) {
-            visible += line.slice(cursor, close + run);
-            cursor = close + run;
-            continue;
-          }
-          visible += "`".repeat(run);
-          cursor += run;
-          continue;
-        }
-        // Hide HTML comments outside code spans.
-        if (line.startsWith(`<!--`, cursor)) {
-          const imageEnd = imageSizes?.get(cursor);
-          if (imageEnd !== undefined) {
-            visible += line.slice(cursor, imageEnd);
-            cursor = imageEnd;
-            continue;
-          }
-          inComment = true;
-          cursor += 4;
-          continue;
-        }
-        visible += line[cursor];
-        cursor += 1;
+        i = end < 0 ? line.length : end + 3;
       }
-      output.push(/^\s*\[\/\/\]:\s*#\s*(?:\(.*\)|".*"|'.*')\s*$/.test(visible) ? "" : visible);
+      output.push(line);
     }
     return output;
   };
@@ -1195,6 +1224,16 @@
     return alignments;
   };
 
+  // Block tags and raw-text tags have different stopping rules. Require a tag-name boundary so a longer name cannot match.
+  const HTML_BLOCK = /^ {0,3}<(?:\/?(?:blockquote|div|p|table|thead|tbody|tr|th|td)|pre)(?=[ \t/>]|$)/i;
+  const LITERAL_HTML = /^ {0,3}<(script|style|textarea|title)(?=[ \t>]|$)/i;
+  const standaloneHTML = (line, options) => {
+    if (!/^ {0,3}</.test(line)) return false;
+    const source = line.trim();
+    const tag = readInlineHTML(source, options.withImages, options.withLinks);
+    return tag && tag.length === source.length;
+  };
+
   /** GFM requires the header and delimiter rows to have equal cell counts. */
   const isTableHeader = (line, next, options) => options.dialect !== "commonmark" && options.withTables && next && line.includes("|") && parseTableDelimiter(next)?.length === tableCells(line).length;
 
@@ -1209,8 +1248,9 @@
    */
   const startsBlock = (lines, index, options) => {
     const line = lines[index] || "";
-    if (!line.trim()) return true;
+    if (!line.trim() || /^ {0,3}<!--/.test(line) || /^\s*\[\/\/\]:/.test(line)) return true;
     if (matchFence(line)) return true;
+    if (HTML_BLOCK.test(line) || LITERAL_HTML.test(line)) return true;
     if (/^ {0,3}#{1,6}(?:\s+|$)/.test(line)) return true;
     if (/^ {0,3}>/.test(line)) return true;
     if (isHorizontalRule(line)) return true;
@@ -1418,6 +1458,28 @@
     const base = options[SOURCE_BASE] || (typeof options.baseURL === "string" && /^https?:\/\//i.test(options.baseURL) ? options.baseURL : undefined);
     const append = (target, tokens) => {
       for (const token of tokens) {
+        if (token.type === "htmlOpen" || token.type === "htmlClose") {
+          const marker = target.appendChild(document.createComment(""));
+          if (token.type === "htmlClose") {
+            options[HTML_TAGS].set(marker, token.tag);
+          } else {
+            const element = document.createElement(token.tag);
+            if (token.align) element.setAttribute("align", token.align);
+            if (token.language !== undefined) element.setAttribute("language", token.language);
+            if (token.tag === "a" && token.url !== undefined) {
+              element.className = "byMDlink";
+              element.setAttribute("href", resolveDestination(token.url, base, true));
+              configureAnchor(element, options);
+            }
+            if (token.title !== undefined) element.title = token.title;
+            options[HTML_TAGS].set(marker, element);
+          }
+          continue;
+        }
+        if (token.type === "comment") {
+          target.appendChild(document.createComment(token.text));
+          continue;
+        }
         if (["text", "escape", "entity"].includes(token.type)) {
           appendText(target, token.text);
           continue;
@@ -1439,6 +1501,8 @@
           element.loading = "lazy";
           if (token.title) element.title = token.title;
           if (token.size) element.dataset.size = token.size;
+          if (token.width !== undefined) element.setAttribute("width", token.width);
+          if (token.height !== undefined) element.setAttribute("height", token.height);
         } else if (token.type === "link") {
           element.className = "byMDlink";
           element.setAttribute("href", resolveDestination(token.url, base));
@@ -1452,6 +1516,54 @@
       }
     };
     append(parent, inlineTokens(text, options, true, rawBlock));
+  };
+
+  /**
+   * Let the browser balance allowed README tags across Markdown blocks. Only viewer-created tag
+   * names, numeric slots, and escaped text enter the template. Attributes and comments stay in DOM.
+   */
+  const balanceHTML = (content, tags) => {
+    const nodes = [],
+      markup = [];
+    const slot = (node) => nodes.push(node) - 1;
+    const write = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        markup.push(node.data.replace(/&/g, "&amp;").replace(/</g, "&lt;"));
+        return;
+      }
+      const tag = tags.get(node);
+      if (typeof tag === "string") {
+        markup.push("</" + tag + ">");
+        return;
+      }
+      if (!tag && node.nodeType === Node.COMMENT_NODE) {
+        markup.push("<!--" + slot(node) + "-->");
+        return;
+      }
+      const element = tag || node;
+      const name = element.localName;
+      markup.push("<" + name + (element.hasAttributes() ? ' data-md-node="' + slot(element) + '"' : "") + ">");
+      if (!tag && !["br", "img", "input", "hr"].includes(name)) {
+        // CODE.view owns its highlighted nodes. Put the original pre back after HTML balancing.
+        if (!element.classList.contains("byMDcodeBlock")) for (const child of element.childNodes) write(child);
+        markup.push("</" + name + ">");
+        if (/^(?:p|h[1-6]|pre|blockquote|ol|ul|table)$/.test(name)) markup.push("\n");
+      }
+    };
+    for (const child of content.childNodes) write(child);
+    const template = document.createElement("template");
+    template.innerHTML = markup.join("");
+    const comments = document.createTreeWalker(template.content, NodeFilter.SHOW_COMMENT);
+    for (let comment = comments.nextNode(); comment; comment = comments.nextNode()) comment.data = nodes[comment.data].data;
+    for (const element of template.content.querySelectorAll("[data-md-node]")) {
+      const original = nodes[element.getAttribute("data-md-node")];
+      if (original.classList.contains("byMDcodeBlock")) element.replaceWith(original);
+      else {
+        element.removeAttribute("data-md-node");
+        for (const attr of original.attributes) element.setAttribute(attr.name, attr.value);
+      }
+    }
+    content.replaceChildren(template.content);
   };
 
   /** Normalize reference labels using Unicode case folding and Markdown whitespace. */
@@ -1670,7 +1782,7 @@
    * @returns {boolean} Whether direct children were separated by a blank line.
    */
   function renderBlocks(parent, lines, options, lazy) {
-    lines = stripComments(lines, options);
+    if (lines.some((line) => line.includes("<!--"))) lines = commentLines(lines, options);
     let loose = false;
     for (let index = 0; index < lines.length; ) {
       const line = lines[index];
@@ -1690,6 +1802,37 @@
         while (index < lines.length && (!lines[index].trim() || getIndent(lines[index]) >= 4)) body.push(removeIndent(lines[index++], 4));
         while (body.length && !body.at(-1).trim()) body.pop();
         appendCodeBlock(parent, body, "", options);
+        continue;
+      }
+      if (/^ {0,3}<!--/.test(line)) {
+        const comment = [line];
+        if (!/^ {0,3}<!---?>/.test(line)) {
+          while (!comment.at(-1).includes("-->") && index + 1 < lines.length) comment.push(lines[++index]);
+        }
+        appendInline(parent, comment.join("\n") + "\n", options, true);
+        index++;
+        continue;
+      }
+      // Structural HTML reads literally until a blank line; preformatted HTML ends at its closing tag.
+      const pre = /^ {0,3}<pre(?=[ \t>])/i.test(line);
+      const literal = LITERAL_HTML.exec(line);
+      if (literal) {
+        const close = new RegExp("</" + literal[1] + ">", "i");
+        const raw = [line];
+        while (!close.test(raw.at(-1)) && index + 1 < lines.length) raw.push(lines[++index]);
+        parent.appendChild(node("p", "byMDparagraph", raw.join("\n")));
+        index++;
+        continue;
+      }
+      if (HTML_BLOCK.test(line) || standaloneHTML(line, options)) {
+        const raw = [line];
+        while (index + 1 < lines.length) {
+          const next = lines[index + 1];
+          if (pre ? /<\/pre>/i.test(raw.at(-1)) : !next.trim()) break;
+          raw.push(lines[++index]);
+        }
+        appendInline(parent, raw.join("\n") + "\n", options, true);
+        index++;
         continue;
       }
       // Render ATX headings from H1 through H6.
@@ -1891,6 +2034,7 @@
       content.replaceChildren();
       options[HEADING_IDS] = Object.create(null);
       options[REFERENCES] = new Map();
+      options[HTML_TAGS] = new Map();
       options[TIGHT_LISTS] = [];
       options[INLINE_QUEUE] = normalized.includes("]:") ? [] : null;
       const lines = normalized.split("\n");
@@ -1906,6 +2050,8 @@
         }
       }
       options[TIGHT_LISTS] = [];
+      if (options[HTML_TAGS].size) balanceHTML(content, options[HTML_TAGS]);
+      options[HTML_TAGS].clear();
       for (const heading of content.querySelectorAll(".byMDheading")) heading.id = options.headingIdPrefix + headingId(heading.textContent, options);
       // Resolve forward links after every heading has its final slug. Host-page anchors stay intact.
       if (options.headingIdPrefix) {
