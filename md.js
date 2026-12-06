@@ -714,6 +714,22 @@
     };
     for (let i = 0; i < text.length; ) {
       const char = text[i];
+      if (renderHTML && (char === "\\" || char === " " || char === "\n")) {
+        const spaces = char === " " ? markerRun(text, i) : 0;
+        if (spaces && text[i + spaces] !== "\n") {
+          i += spaces;
+          continue;
+        }
+        // Capture a trailing backslash or the spaces before the newline so the parser can distinguish hard and soft breaks.
+        const newline = /^(\\| *)\n/.exec(text.slice(i));
+        if (newline) {
+          literal(i);
+          if (newline[1] === "\\" || newline[1].length >= 2 || options.breaks) tokens.push({ type: "br", from: i, to: i + newline[0].length });
+          i += newline[0].length;
+          start = i - 1;
+          continue;
+        }
+      }
       if (char === "\\" && i + 1 < text.length && ESCAPABLE.test(text[i + 1])) {
         i = formatted("escape", i, i + 2, i + 1, i + 2, { text: text[i + 1] });
         continue;
@@ -1413,37 +1429,9 @@
         } else if (token.children) append(element, token.children);
       }
     };
-    append(parent, inlineTokens(text, options));
+    append(parent, inlineTokens(text, options, true));
   };
 
-  /**
-   * Appends one line of inline Markdown
-   * and handles Markdown line breaks.
-   *
-   * @param {Node} parent
-   * @param {string} line
-   * @param {boolean} last
-   * @param {Object} options
-   * @returns {void}
-   */
-  const appendInlineLine = (parent, line, last, options) => {
-    let source = line;
-    let hardBreak = false;
-    // Treat two trailing spaces as a hard break.
-    if (/ {2,}$/.test(source)) {
-      hardBreak = true;
-      source = source.replace(/ {2,}$/, "");
-    } else if (source.endsWith("\\") && !source.endsWith("\\\\")) {
-      // Treat a trailing backslash as a hard break.
-      hardBreak = true;
-      source = source.slice(0, -1);
-    }
-    appendInline(parent, source, options);
-    if (!last) {
-      if (hardBreak || options.breaks) parent.appendChild(document.createElement("br"));
-      else appendText(parent, "\n");
-    }
-  };
 
   /**
    * Renders a Markdown table.
@@ -1650,13 +1638,13 @@
         continue;
       }
       // Render ATX headings from H1 through H6.
-      const heading = line.match(/^ {0,3}(#{1,6})(?:\s+|$)(.*)$/);
+      const heading = line.match(/^ {0,3}(#{1,6})(?=[ \t]|$)(.*)$/);
       if (heading) {
         const element = document.createElement(`h${heading[1].length}`);
         element.className = "byMDheading";
-        const content = heading[2].replace(/\s+#+\s*$/, "");
+        // Closing heading hashes need preceding whitespace, so a heading ending in C# keeps its final hash.
+        const content = heading[2].replace(/[ \t]+#+[ \t]*$/, "").trim();
         appendInline(element, content, options);
-        element.id = options.headingIdPrefix + headingId(element.textContent, options);
         parent.appendChild(element);
         index += 1;
         continue;
@@ -1683,16 +1671,22 @@
         continue;
       }
       // Render paragraphs until a blank line or another recognized block begins.
-      const paragraphLines = [line];
+      const paragraphLines = [line.trimStart()];
       let next = index + 1;
-      while (next < lines.length && lines[next].trim() && !startsBlock(lines, next, options)) {
-        paragraphLines.push(lines[next]);
-        next += 1;
+      let underline;
+      while (next < lines.length && lines[next].trim()) {
+        // A setext underline contains only one kind of marker, equals signs or dashes, after up to three spaces of indent.
+        underline = /^ {0,3}(=+|-+)[ \t]*$/.exec(lines[next]);
+        if (underline || startsBlock(lines, next, options)) break;
+        paragraphLines.push(lines[next++].trimStart());
       }
-      const paragraph = document.createElement("p");
-      paragraph.className = "byMDparagraph";
-      paragraphLines.forEach((value, i) => appendInlineLine(paragraph, value, i === paragraphLines.length - 1, options));
-      parent.appendChild(paragraph);
+      let source = paragraphLines.join("\n");
+      if (source) {
+        const element = underline ? node(underline[1][0] === "=" ? "h1" : "h2", "byMDheading") : node("p", "byMDparagraph");
+        appendInline(element, source.trimEnd(), options);
+        parent.appendChild(element);
+        if (underline) next++;
+      }
       index = next;
     }
   }
@@ -1825,13 +1819,20 @@
       );
     }
     // Normalize line endings and remove the BOM.
-    const normalize = (text) => text.replace(/\r\n?/g, "\n").replace(/^\uFEFF/, "");
+    const normalize = (text) =>
+      text
+        .replace(/\r\n?/g, "\n")
+        .replace(/^\uFEFF/, "")
+        .replace(/\0/g, "\ufffd");
     let normalized = url ? undefined : normalize(source);
     element.appendChild(content);
     const renderContent = () => {
       content.replaceChildren();
       options[HEADING_IDS] = Object.create(null);
-      renderBlocks(content, normalized.split("\n"), options);
+      const lines = normalized.split("\n");
+      if (lines.at(-1) === "") lines.pop();
+      renderBlocks(content, lines, options);
+      for (const heading of content.querySelectorAll(".byMDheading")) heading.id = options.headingIdPrefix + headingId(heading.textContent, options);
       // Resolve forward links after every heading has its final slug. Host-page anchors stay intact.
       if (options.headingIdPrefix) {
         for (const anchor of content.querySelectorAll('a[href^="#"]')) {
