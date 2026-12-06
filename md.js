@@ -20,7 +20,8 @@
   const contentSelector = ":scope > .byMDcontent";
 
   // ===== CONSTANTS =====
-  const ESCAPABLE = /[\\`*{}\[\]()#+\-.!_>~|]/;
+  // CommonMark backslash escapes cover the four ASCII punctuation ranges, including the backtick at 0x60.
+  const ESCAPABLE = /[!-/:-@[-\x60{-~]/;
 
   const SAFE_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:", "ftp:", "ftps:"]);
 
@@ -652,33 +653,21 @@
     };
   };
 
-  /**
-   * Converts a small safe subset
-   * of HTML entities to text.
-   *
-   * @param {string} entity
-   * @return {string|null}
-   */
+  // Use the browser's entity table without shipping a copy in the viewer.
+  const entityDecoder = global.document?.createElement("template");
+  // The sticky match reads an entity only at the current offset. A semicolon is required, and numeric references have bounded digit counts.
+  const entityPattern = /&(?:[a-z][a-z\d]*|#\d{1,7}|#x[\da-f]{1,6});/iy;
   const decodeEntity = (entity) => {
-    const named = {
-      "&amp;": "&",
-      "&lt;": "<",
-      "&gt;": ">",
-      "&quot;": '"',
-      "&apos;": "'"
-    };
-    if (named[entity]) return named[entity];
-    let match = entity.match(/^&#(\d+);$/);
-    if (match) {
-      const code = Number(match[1]);
-      if (Number.isInteger(code) && code >= 0 && code <= 0x10ffff) return String.fromCodePoint(code);
+    if (entity[1] === "#") {
+      const code = entity[2].toLowerCase() === "x" ? parseInt(entity.slice(3), 16) : parseInt(entity.slice(2), 10);
+      return code && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : "\ufffd";
     }
-    match = entity.match(/^&#x([\da-fA-F]+);$/);
-    if (match) {
-      const code = Number.parseInt(match[1], 16);
-      if (Number.isInteger(code) && code >= 0 && code <= 0x10ffff) return String.fromCodePoint(code);
-    }
-    return null;
+    if (!/^&[a-z][a-z\d]*;$/i.test(entity)) return null;
+    if (!entityDecoder) return { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" }[entity] ?? null;
+    // Only a single named character reference can reach the browser's entity table.
+    entityDecoder.innerHTML = `<i title="${entity}"></i>`;
+    const value = entityDecoder.content.firstChild.title;
+    return value === entity ? null : value;
   };
 
   /**
@@ -884,8 +873,9 @@
       }
       if (matched) continue;
       if (char === "&") {
-        const match = text.slice(i).match(/^&(?:amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);/);
-        const value = match && decodeEntity(match[0]);
+        entityPattern.lastIndex = i;
+        const match = entityPattern.exec(text);
+        const value = match?.index === i ? decodeEntity(match[0]) : null;
         if (value !== null && value !== undefined) {
           i = formatted("entity", i, i + match[0].length, i, i + match[0].length, { text: value });
           continue;
