@@ -294,6 +294,34 @@ test("MD library", { timeout: 30000 }, async (t) => {
     assert.equal(await page.evaluate(() => byMDviewer.parseInline("<img src='./ok.png'>")[0].type), "text");
   });
 
+  await t.test("keeps standards output inert and preserves the viewer and editor policies", async () => {
+    const result = await page.evaluate(() => {
+      const source = 'Before <local-widget title="**label**"> after <irc://example.org>';
+      const strict = (text) => byMDviewer.toHTML(text, { dialect: "commonmark" });
+      byMDviewer(root, source);
+      return [
+        strict(source),
+        root.querySelector(".byMDcontent").textContent,
+        root.querySelectorAll("local-widget,a[href^='irc:']").length,
+        strict("one\n\u00a0\ntwo"),
+        strict("left <!--unfinished"),
+        byMDviewer.toHTML("prefixwww.example.org www.bad_name.example"),
+        strict("<details>\n*literal*\n</details>"),
+        byMDviewer.parseInline("x **ok**")[1].bodyFrom
+      ];
+    });
+    assert.deepEqual(result, [
+      '<p>Before <local-widget title="**label**"> after <a href="irc://example.org">irc://example.org</a></p>\n',
+      'Before <local-widget title="**label**"> after <irc://example.org>',
+      0,
+      "<p>one\n\u00a0\ntwo</p>\n",
+      "<p>left &lt;!--unfinished</p>\n",
+      "<p>prefixwww.example.org www.bad_name.example</p>\n",
+      "<details>\n*literal*\n</details>\n",
+      4
+    ]);
+  });
+
   await t.test("CommonMark runner compares DOM, counts every case, filters and retries", async () => {
     const runner = await browser.newPage();
     runner.setDefaultTimeout(5000);

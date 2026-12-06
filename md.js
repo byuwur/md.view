@@ -27,6 +27,7 @@
   const TIGHT_LISTS = Symbol("tightLists");
   const SOURCE_BASE = Symbol("sourceBase");
   const HTML_TAGS = Symbol("htmlTags");
+  const RAW_SOURCE = Symbol("rawSource");
 
   // A disclosure delimiter occupies its own line with up to three leading spaces. The optional open attribute also accepts a value.
   const DETAILS_OPEN = /^ {0,3}<details(?:[ \t]+(open)(?:[ \t]*=[ \t]*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)?[ \t]*>[ \t]*$/i;
@@ -772,6 +773,8 @@
           text: text.slice(start, end)
         });
     };
+    // After recognizing a destination, the viewer and editor retain the literal source for blocked schemes.
+    const destinationToken = (token) => (options[RAW_SOURCE] || isSafeUrl(token.url, token.type === "image") ? token : { type: "text", from: token.from, to: token.to, text: text.slice(token.from, token.to) });
     const formatted = (type, from, to, bodyFrom, bodyTo, extra = {}) => {
       literal(from);
       // Carry absolute UTF-16 ranges through nested tokens so the editor can map visible text back to source.
@@ -783,7 +786,7 @@
         bodyTo,
         ...extra
       };
-      tokens.push(token);
+      tokens.push(type === "link" ? destinationToken(token) : token);
       start = to;
       return to;
     };
@@ -793,7 +796,8 @@
         const raw = rawInline(text.slice(i), options.dialect);
         if (raw) {
           let token;
-          if (raw.startsWith("<!--")) token = { type: "comment", text: raw.slice(4, -3) };
+          if (options[RAW_SOURCE]) token = { type: "raw", text: raw };
+          else if (raw.startsWith("<!--")) token = { type: "comment", text: raw.slice(4, -3) };
           else token = readInlineHTML(raw, withImages, withLinks) || { type: "text", text: raw };
           literal(i);
           tokens.push({ ...token, from: i, to: i + raw.length });
@@ -863,7 +867,7 @@
             destination = options[REFERENCES].get(referenceKey(label));
             end = i + (explicit?.[0].length || 0);
           }
-          if (destination && isSafeUrl(destination.url, opener.image)) {
+          if (destination) {
             literal(i);
             const label = tokens.splice(opener.index + 1);
             // A bare address inside an explicit link is its visible label.
@@ -871,9 +875,9 @@
               if (child.auto && child.from === child.bodyFrom) child.type = "text";
             }
             const children = resolveEmphasis(label, brackets.length + 1);
-            const size = opener.image && /^<!--[ \t]*bymd:size=(original|xs|small|regular|large|xl)[ \t]*-->/.exec(text.slice(end + 1));
+            const size = !options[RAW_SOURCE] && opener.image && /^<!--[ \t]*bymd:size=(original|xs|small|regular|large|xl)[ \t]*-->/.exec(text.slice(end + 1));
             const to = end + 1 + (size ? size[0].length : 0);
-            tokens[opener.index] = {
+            tokens[opener.index] = destinationToken({
               type: opener.image ? "image" : "link",
               from: opener.i,
               to: to,
@@ -883,7 +887,7 @@
               text: labelText(children),
               ...(opener.image ? {} : { children }),
               ...(size ? { size: size[1], sizeFrom: end + 1 } : {})
-            };
+            });
             lastLink = opener.image ? opener.lastLink : opener.i;
             start = i = to;
             continue;
@@ -894,7 +898,7 @@
         const close = text.indexOf(">", i + 1);
         if (close !== -1) {
           const value = text.slice(i + 1, close);
-          const url = /^[a-z][a-z\d+.-]{1,31}:[^\s<>\x00-\x1f]*$/i.test(value) && isSafeUrl(value);
+          const url = /^[a-z][a-z\d+.-]{1,31}:[^ <>\x00-\x1f\x7f]*$/i.test(value);
           const email = /^[a-z\d.!#$%&'*+/=?^_\x60{|}~-]+@[a-z\d](?:[a-z\d.-]*[a-z\d])?$/i.test(value);
           if (url || email) {
             lastLink = i;
@@ -1269,7 +1273,7 @@
    */
   const startsBlock = (lines, index, options) => {
     const line = lines[index] || "";
-    if (isBlank(line) || (/^\s*\[\/\/\]:/.test(line))) return true;
+    if (isBlank(line) || (!options[RAW_SOURCE] && /^\s*\[\/\/\]:/.test(line))) return true;
     if (matchFence(line)) return true;
     if (htmlBlockEnd(line, options.dialect, true) !== undefined) return true;
     if (/^ {0,3}#{1,6}(?:\s+|$)/.test(line)) return true;
@@ -1479,6 +1483,10 @@
     const base = options[SOURCE_BASE] || (typeof options.baseURL === "string" && /^https?:\/\//i.test(options.baseURL) ? options.baseURL : undefined);
     const append = (target, tokens) => {
       for (const token of tokens) {
+        if (token.type === "raw") {
+          options[RAW_SOURCE].set(target.appendChild(document.createComment("")), token.text);
+          continue;
+        }
         if (token.type === "htmlOpen" || token.type === "htmlClose") {
           const marker = target.appendChild(document.createComment(""));
           if (token.type === "htmlClose") {
@@ -1517,7 +1525,8 @@
           element.textContent = token.text;
         } else if (token.type === "image") {
           element.className = "byMDimage";
-          element.setAttribute("src", resolveDestination(token.url, base, token.rawHTML));
+          // A serialization-only image never receives a live source URL.
+          element.setAttribute(options[RAW_SOURCE] ? "data-src" : "src", resolveDestination(token.url, base, token.rawHTML));
           if (token.text !== undefined) element.alt = token.text;
           element.loading = "lazy";
           if (token.title) element.title = token.title;
@@ -1792,11 +1801,11 @@
         checkbox.className = "byMDtaskCheckbox";
         checkbox.setAttribute("aria-label", checkbox.checked ? "Completed task" : "Incomplete task");
         li.append(checkbox, " ");
-        const content = document.createElement("div");
-        content.className = "byMDtaskContent";
+        const content = options[RAW_SOURCE] ? li : document.createElement("div");
+        if (content !== li) content.className = "byMDtaskContent";
         itemLines[0] = taskMatch[2];
         if (renderBlocks(content, itemLines, options)) loose = true;
-        li.appendChild(content);
+        if (content !== li) li.appendChild(content);
       } else if (renderBlocks(li, itemLines, options)) loose = true;
       list.appendChild(li);
       index = next;
@@ -1815,13 +1824,13 @@
    * @returns {boolean} Whether direct children were separated by a blank line.
    */
   function renderBlocks(parent, lines, options, lazy) {
-    if (lines.some((line) => line.includes("<!--"))) lines = commentLines(lines, options);
+    if (!options[RAW_SOURCE] && lines.some((line) => line.includes("<!--"))) lines = commentLines(lines, options);
     let loose = false;
     const disclosureParents = [];
     for (let index = 0; index < lines.length; ) {
       const line = lines[index];
       // Skip blank lines.
-      if (isBlank(line) || (/^ {0,3}\[\/\/\]:\s*#\s*(?:\(.*\)|".*"|'.*')\s*$/.test(line))) {
+      if (isBlank(line) || (!options[RAW_SOURCE] && /^ {0,3}\[\/\/\]:\s*#\s*(?:\(.*\)|".*"|'.*')\s*$/.test(line))) {
         index += 1;
         continue;
       }
@@ -1838,7 +1847,7 @@
         appendCodeBlock(parent, body, "", options);
         continue;
       }
-      const opening = line.match(DETAILS_OPEN);
+      const opening = !options[RAW_SOURCE] && line.match(DETAILS_OPEN);
       if (opening) {
         const details = document.createElement("details");
         details.open = !!opening[1];
@@ -1868,11 +1877,12 @@
         const start = index++;
         while (index < lines.length) {
           if (end ? end.test(lines[index - 1]) : isBlank(lines[index])) break;
-          if (!end && (DETAILS_OPEN.test(lines[index]) || DETAILS_CLOSE.test(lines[index]))) break;
+          if (!end && !options[RAW_SOURCE] && (DETAILS_OPEN.test(lines[index]) || DETAILS_CLOSE.test(lines[index]))) break;
           index++;
         }
         const raw = lines.slice(start, index).join("\n") + "\n";
-        if (/^ {0,3}<(?:script|style|textarea|title)(?=[ \t>]|$)/i.test(line)) parent.appendChild(node("p", "byMDparagraph", raw.slice(0, -1)));
+        if (options[RAW_SOURCE]) options[RAW_SOURCE].set(parent.appendChild(document.createComment("")), raw);
+        else if (/^ {0,3}<(?:script|style|textarea|title)(?=[ \t>]|$)/i.test(line)) parent.appendChild(node("p", "byMDparagraph", raw.slice(0, -1)));
         else appendInline(parent, raw, options, true);
         continue;
       }
@@ -1931,6 +1941,33 @@
       index = next;
     }
     return loose;
+  }
+
+  // Normalize line endings and remove the BOM.
+  const normalize = (text) =>
+    text
+      .replace(/\r\n?/g, "\n")
+      .replace(/^\uFEFF/, "")
+      .replace(/\0/g, "\ufffd");
+
+  function parseBlocks(content, normalized, options) {
+    options[REFERENCES] = new Map();
+    options[HTML_TAGS] = new Map();
+    options[TIGHT_LISTS] = [];
+    options[INLINE_QUEUE] = normalized.includes("]:") ? [] : null;
+    const lines = normalized.split("\n");
+    if (lines.at(-1) === "") lines.pop();
+    renderBlocks(content, lines, options);
+    const pending = options[INLINE_QUEUE];
+    options[INLINE_QUEUE] = null;
+    if (pending) for (const [parent, text] of pending) appendInline(parent, text, options);
+    for (const list of options[TIGHT_LISTS]) {
+      for (const p of list.querySelectorAll(":scope > li > p, :scope > li > .byMDtaskContent > p")) {
+        while (p.firstChild) p.before(p.firstChild);
+        p.remove();
+      }
+    }
+    options[TIGHT_LISTS] = [];
   }
 
   // ===== PUBLIC API =====
@@ -2126,34 +2163,12 @@
         })
       );
     }
-    // Normalize line endings and remove the BOM.
-    const normalize = (text) =>
-      text
-        .replace(/\r\n?/g, "\n")
-        .replace(/^\uFEFF/, "")
-        .replace(/\0/g, "\ufffd");
     let normalized = url ? undefined : normalize(source);
     element.appendChild(content);
     const renderContent = () => {
       content.replaceChildren();
       options[HEADING_IDS] = Object.create(null);
-      options[REFERENCES] = new Map();
-      options[HTML_TAGS] = new Map();
-      options[TIGHT_LISTS] = [];
-      options[INLINE_QUEUE] = normalized.includes("]:") ? [] : null;
-      const lines = normalized.split("\n");
-      if (lines.at(-1) === "") lines.pop();
-      renderBlocks(content, lines, options);
-      const pending = options[INLINE_QUEUE];
-      options[INLINE_QUEUE] = null;
-      if (pending) for (const [parent, text] of pending) appendInline(parent, text, options);
-      for (const list of options[TIGHT_LISTS]) {
-        for (const p of list.querySelectorAll(":scope > li > p, :scope > li > .byMDtaskContent > p")) {
-          while (p.firstChild) p.before(p.firstChild);
-          p.remove();
-        }
-      }
-      options[TIGHT_LISTS] = [];
+      parseBlocks(content, normalized, options);
       if (options[HTML_TAGS].size) balanceHTML(content, options[HTML_TAGS]);
       options[HTML_TAGS].clear();
       for (const heading of content.querySelectorAll(".byMDheading")) heading.id = options.headingIdPrefix + headingId(heading.textContent, options);
@@ -2226,6 +2241,69 @@
       }
     };
   }
+  /** Serialize the shared block and inline grammar without mounting raw markup or resolving URLs against the host. */
+  byMDviewer.toHTML = (source, { dialect = "gfm", extensions = dialect === "gfm" } = {}) => {
+    if (typeof source !== "string") throw new TypeError("byMDviewer.toHTML: source must be a string.");
+    if (!byMDviewer.dialects.includes(dialect)) throw new TypeError("Unknown Markdown dialect.");
+    const gfm = dialect === "gfm" && extensions;
+    const raw = new Map();
+    const root = document.createDocumentFragment();
+    parseBlocks(root, normalize(source), { dialect, withLinks: true, withImages: true, withTables: gfm, withTasks: gfm, withAutolinks: gfm, withStrikethrough: gfm, [RAW_SOURCE]: raw });
+    const escape = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const attr = (name, value) => (value === null ? "" : " " + name + '="' + escape(value) + '"');
+    const write = (node) => {
+      if (raw.has(node)) {
+        const source = raw.get(node);
+        // GFM's tagfilter escapes the opening angle of these nine tags, including closing tags.
+        if (!gfm) return source;
+        const filtered = /<(\/?(?:title|textarea|style|xmp|iframe|noembed|noframes|script|plaintext))(?=[\t\n\f\r />])/gi;
+        return source.replace(filtered, (match, name, offset) => (!offset || source.endsWith("\n") ? "&lt;" + name : match));
+      }
+      if (node.nodeType === Node.TEXT_NODE) return escape(node.data);
+      const tag = node.localName;
+      let body = "";
+      for (const child of node.childNodes) {
+        // A tight item can mix inline content and blocks, including a verbatim HTML block.
+        if (tag === "li" && !body.endsWith("\n") && (raw.get(child)?.endsWith("\n") || child.matches?.("p,ol,ul,blockquote,pre,hr,h1,h2,h3,h4,h5,h6,table"))) body += "\n";
+        body += write(child);
+      }
+      if (!tag) return body;
+      const title = attr("title", node.getAttribute("title"));
+      switch (tag) {
+        case "a":
+          return "<a" + attr("href", node.getAttribute("href")) + title + ">" + body + "</a>";
+        case "img":
+          return "<img" + attr("src", node.getAttribute("data-src")) + attr("alt", node.alt) + title + " />";
+        case "input":
+          return "<input" + (node.defaultChecked ? ' checked=""' : "") + ' disabled="" type="checkbox">';
+        case "br":
+          return "<br />";
+        case "hr":
+          return "<hr />\n";
+        case "code":
+          return "<code" + (node.dataset.language ? attr("class", "language-" + node.dataset.language) : "") + ">" + body + "</code>";
+        case "td":
+        case "th": {
+          const align = Array.from(node.classList).find((name) => name.startsWith("byMDalign-"));
+          return "<" + tag + attr("align", align ? align.slice(10) : null) + ">" + body + "</" + tag + ">\n";
+        }
+        case "li":
+          return "<li>" + body + "</li>\n";
+        case "ul":
+        case "ol":
+        case "blockquote":
+        case "table":
+        case "thead":
+        case "tbody":
+        case "tr":
+          return "<" + tag + attr("start", node.getAttribute("start")) + ">\n" + body + "</" + tag + ">\n";
+        default:
+          return "<" + tag + ">" + body + "</" + tag + ">" + (/^(?:p|h[1-6]|pre)$/.test(tag) ? "\n" : "");
+      }
+    };
+    return write(root);
+  };
+
   /**
    * Return inline tokens with UTF-16 source ranges without mounting a viewer.
    * @param {string} source At most 65,536 characters; this limit does not cap full-document rendering.

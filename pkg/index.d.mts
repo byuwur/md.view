@@ -154,6 +154,7 @@ export const byMDviewer: {
   readonly VERSION: string;
   readonly initialized: true;
   readonly dialects: readonly ("gfm" | "commonmark")[];
+  toHTML(source: string, options?: { dialect?: "gfm" | "commonmark"; extensions?: boolean }): string;
   parseInline(source: string, options?: Pick<Options, "dialect" | "withLinks" | "withImages" | "withStrikethrough">): InlineToken[];
   scanLine(source: string, context?: Partial<ScanState>, nextLine?: string, options?: Pick<Options, "dialect">): ScannedLine;
 };

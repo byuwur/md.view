@@ -429,6 +429,10 @@ The viewer supports native collapsible sections. Put `<details>` (or `<details o
 
 Use `<br>` for an inline break or `<img>` for a sized image, including an icon in a heading or summary. Images accept `src`, `alt`, `title`, and integer pixel `width` and `height`. They follow the same URL and `withImages` rules as Markdown images. Links written as `<a>` accept `href` and `title`. Inline formatting supports `kbd`, `sub`, `sup`, `b`, `strong`, `i`, `em`, `ins`, `del`, `s`, `mark`, and `code`. Common block elements include `p`, `div`, `blockquote`, `pre`, `table`, `thead`, `tbody`, `tr`, `th`, and `td`. Use `align="left"`, `"center"`, or `"right"` on `p`, `div`, `th`, or `td`. A raw `pre` also accepts `language`. Unsupported opening tags appear as text. HTML inside code stays literal. Comments and document markers such as `[//]: # "OPTIONAL:SECTION"` are hidden except inside code.
 
+#### HTML output
+
+`byMDviewer.toHTML(markdown, { dialect: "commonmark" })` returns an HTML string in a browser without mounting a viewer. The default dialect is `"gfm"`. This output preserves raw HTML and link schemes from the source. Use the mounted viewer to display untrusted Markdown with the README element and URL rules above. The native disclosure, image-size comment and code-label presentation belong to the mounted viewer.
+
 #### Source ranges for editing
 
 `byMDviewer.parseInline(source, options = {})` exposes the renderer's inline tokens without mounting a viewer or changing the source. Token types are `text`, `escape`, `entity`, `code`, `image`, `link`, `strong`, `em`, `strongEm`, and `del`. Every token has `from` and `to`; formatted tokens also provide `bodyFrom`, `bodyTo`, and nested `children` where applicable. Ranges are half-open UTF-16 indexes into the supplied string, matching JavaScript slicing and DOM selections. `withLinks`, `withImages`, and `withStrikethrough` default to `true`, with the renderer's URL checks.
