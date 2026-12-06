@@ -151,7 +151,7 @@ test("MD library", { timeout: 30000 }, async (t) => {
       route.fulfill({
         contentType: "text/plain",
         headers: { "Access-Control-Allow-Origin": "*" },
-        body: "# Rendered file"
+        body: "# Rendered file\n\n[Guide](guide.md) ![Logo](img/logo.svg) [Here](#rendered-file)"
       })
     );
     const displayed = await page.evaluate(async (url) => {
@@ -159,6 +159,9 @@ test("MD library", { timeout: 30000 }, async (t) => {
       return (await viewer.ready) && root.textContent;
     }, url);
     assert.match(displayed, /Rendered file/);
+    assert.equal(await page.getByRole("link", { name: "Guide" }).getAttribute("href"), "https://files.test/guide.md");
+    assert.equal(await page.getByRole("img", { name: "Logo" }).getAttribute("src"), "https://files.test/img/logo.svg");
+    assert.equal(await page.getByRole("link", { name: "Here" }).getAttribute("href"), "#rendered-file");
   });
 
   await t.test("synchronous Markdown can replace a pending URL", async () => {

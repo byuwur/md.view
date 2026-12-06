@@ -25,6 +25,7 @@
   const REFERENCES = Symbol("references");
   const INLINE_QUEUE = Symbol("inlineQueue");
   const TIGHT_LISTS = Symbol("tightLists");
+  const SOURCE_BASE = Symbol("sourceBase");
 
   const SAFE_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:", "ftp:", "ftps:", "xmpp:"]);
 
@@ -615,6 +616,17 @@
 
   /** Decode character references and escaped ASCII punctuation in destinations and titles. */
   const unescapeMarkdown = (value) => value.replace(/\\([!-/:-@[-\x60{-~])|&(?:[a-z][a-z\d]*|#\d{1,7}|#x[\da-f]{1,6});/gi, (match, escaped) => escaped ?? decodeEntity(match) ?? match);
+
+  /** Encode URL characters that cannot be emitted literally while keeping existing percent escapes. */
+  const resolveDestination = (url, base, rawHTML = false) => {
+    const encoded = rawHTML ? url : url.toWellFormed().replace(/[^\x21-\x7e]|["<>\\\x60{}|^\[\]]/gu, (char) => encodeURIComponent(char));
+    if (!base || url.startsWith("#") || /^[a-z][a-z\d+.-]*:/i.test(encoded)) return encoded;
+    try {
+      return new URL(encoded, base).href;
+    } catch {
+      return encoded;
+    }
+  };
 
   /** Read visible text from an already-tokenized link or image label. */
   const labelText = (tokens) => tokens.map((token) => token.text ?? (token.children ? labelText(token.children) : "")).join("");
@@ -1401,6 +1413,7 @@
       options[INLINE_QUEUE].push([parent, text]);
       return;
     }
+    const base = options[SOURCE_BASE] || (typeof options.baseURL === "string" && /^https?:\/\//i.test(options.baseURL) ? options.baseURL : undefined);
     const append = (target, tokens) => {
       for (const token of tokens) {
         if (["text", "escape", "entity"].includes(token.type)) {
@@ -1419,14 +1432,14 @@
           element.textContent = token.text;
         } else if (token.type === "image") {
           element.className = "byMDimage";
-          element.src = token.url;
-          element.alt = token.text;
+          element.setAttribute("src", resolveDestination(token.url, base, token.rawHTML));
+          if (token.text !== undefined) element.alt = token.text;
           element.loading = "lazy";
           if (token.title) element.title = token.title;
           if (token.size) element.dataset.size = token.size;
         } else if (token.type === "link") {
           element.className = "byMDlink";
-          element.href = token.url;
+          element.setAttribute("href", resolveDestination(token.url, base));
           if (token.title) element.title = token.title;
           configureAnchor(element, options);
           if (token.auto) element.textContent = token.text ?? text.slice(token.bodyFrom, token.bodyTo);
@@ -1744,7 +1757,7 @@
   const fetchSource = async (url, signal) => {
     const response = await fetch(url, { signal });
     if (!response.ok) throw new Error(`Unable to load source: HTTP ${response.status}.`);
-    return response.text();
+    return { text: await response.text(), url: response.url };
   };
 
   const sourceRequests = new WeakMap();
@@ -1762,6 +1775,7 @@
    * @param {string|HTMLElement} [markdown]
    * @param {Object} [options]
    *
+   * @param {string} [options.baseURL] - Absolute HTTP(S) document URL for links and images in supplied text.
    * @param {boolean} [options.withLinks=true]
    * @param {boolean} [options.withImages=true]
    * @param {boolean} [options.withTables=true]
@@ -1908,9 +1922,10 @@
       sourceRequests.set(element, request);
       content.textContent = "Loading source...";
       ready = fetchSource(url, request.signal)
-        .then((text) => {
+        .then(({ text, url: fetchedURL }) => {
           if (request.signal.aborted || content.parentNode !== element) return false;
           source = text;
+          options[SOURCE_BASE] = fetchedURL;
           normalized = normalize(text);
           renderContent();
           return true;
@@ -1936,9 +1951,20 @@
       setOptions(changes) {
         if (content.parentNode !== element) return;
         if ("headingIdPrefix" in changes && typeof changes.headingIdPrefix !== "string") throw new TypeError("headingIdPrefix must be a string.");
-        const redraw = ["withLinks", "withImages", "withTables", "withTasks", "withStrikethrough", "codeHighlighting", "codeLineNumbers", "codeStatusBar", "breaks", "headingIdPrefix", "linkTarget"].some(
-          (key) => key in changes && changes[key] !== options[key]
-        );
+        const redraw = [
+          "baseURL",
+          "withLinks",
+          "withImages",
+          "withTables",
+          "withTasks",
+          "withStrikethrough",
+          "codeHighlighting",
+          "codeLineNumbers",
+          "codeStatusBar",
+          "breaks",
+          "headingIdPrefix",
+          "linkTarget"
+        ].some((key) => key in changes && changes[key] !== options[key]);
         updateControls(options, changes);
         if (redraw && normalized !== undefined) renderContent();
       }

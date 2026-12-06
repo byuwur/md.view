@@ -86,6 +86,8 @@ export interface ScannedLine {
 export type Value = string | URLSource | HTMLElement | null;
 
 export interface Options {
+  /** Resolve relative links and images in supplied Markdown against this absolute HTTP(S) URL. */
+  baseURL?: string;
   /** Treat URL-shaped strings as literal content. */
   sourceType?: "auto" | "text";
   /** @default true */

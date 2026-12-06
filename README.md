@@ -318,7 +318,7 @@ const viewer = byMDviewer(target, "./example.md");
 await viewer.ready;
 ```
 
-Relative URLs resolve against the page. Cross-origin files require CORS. A failed or superseded load resolves `ready` to `false`.
+Inline Markdown resolves relative links and images against the host page. Set `baseURL` to an absolute HTTP(S) document URL to render text loaded by your application. Fetched Markdown resolves them against the file’s final URL, including after redirects. Fragment links stay on the viewer page. Cross-origin files require CORS. A failed or superseded load resolves `ready` to `false`.
 
 `byMDviewer(target, markdown?, options?)` renders inline Markdown synchronously and returns a controller with `ready` and `setOptions(changes)`. Invalid targets or source types throw `TypeError`. To replace the document, call the viewer again with the new Markdown source.
 
