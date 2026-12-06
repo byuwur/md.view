@@ -1118,9 +1118,9 @@
    */
   const isHorizontalRule = (line) => {
     if (getIndent(line) > 3) return false;
-    const value = line.trim();
+    const value = line.replace(/^[ \t]+|[ \t]+$/g, "");
     if (!value) return false;
-    return /^(?:\*\s*){3,}$/.test(value) || /^(?:-\s*){3,}$/.test(value) || /^(?:_\s*){3,}$/.test(value);
+    return /^(?:\*[ \t]*){3,}$/.test(value) || /^(?:-[ \t]*){3,}$/.test(value) || /^(?:_[ \t]*){3,}$/.test(value);
   };
 
   /**
@@ -1229,6 +1229,8 @@
     return alignments;
   };
 
+  const isBlank = (line) => /^[ \t]*$/.test(line);
+
   // Block tags and raw-text tags have different stopping rules. Require a tag-name boundary so a longer name cannot match.
   const HTML_BLOCK = /^ {0,3}<(?:\/?(?:blockquote|div|p|table|thead|tbody|tr|th|td)|pre)(?=[ \t/>]|$)/i;
   const LITERAL_HTML = /^ {0,3}<(script|style|textarea|title)(?=[ \t>]|$)/i;
@@ -1253,14 +1255,14 @@
    */
   const startsBlock = (lines, index, options) => {
     const line = lines[index] || "";
-    if (!line.trim() || /^ {0,3}<!--/.test(line) || /^\s*\[\/\/\]:/.test(line)) return true;
+    if (isBlank(line) || /^ {0,3}<!--/.test(line) || /^\s*\[\/\/\]:/.test(line)) return true;
     if (matchFence(line)) return true;
     if (HTML_BLOCK.test(line) || LITERAL_HTML.test(line) || DETAILS_OPEN.test(line) || DETAILS_CLOSE.test(line)) return true;
     if (/^ {0,3}#{1,6}(?:\s+|$)/.test(line)) return true;
     if (/^ {0,3}>/.test(line)) return true;
     if (isHorizontalRule(line)) return true;
     const item = matchListItem(line);
-    if (item?.content.trim() && (!item.ordered || item.start === 1)) return true;
+    if (item && !isBlank(item.content) && (!item.ordered || item.start === 1)) return true;
     if (isTableHeader(line, lines[index + 1], options)) return true;
     return false;
   };
@@ -1283,7 +1285,7 @@
         const padding = getIndent(" ".repeat(offset) + match[2]) - offset;
         quoteLines.push(" ".repeat(Math.max(0, padding - 1)) + match[3]);
       } else {
-        if (!line.trim() || !canContinueParagraph(quoteLines) || startsBlock(lines, next, options)) break;
+        if (isBlank(line) || !canContinueParagraph(quoteLines) || startsBlock(lines, next, options)) break;
         lazy.add(quoteLines.length);
         quoteLines.push(line);
       }
@@ -1296,7 +1298,7 @@
   const canContinueParagraph = (lines) => {
     const last = lines.at(-1) || "";
     const leaf = last.replace(/^(?: {0,3}>[ \t]?)+/, "");
-    return !!leaf.trim() && getIndent(leaf) < 4 && !matchFence(leaf) && !isHorizontalRule(leaf) && !/^ {0,3}#{1,6}(?:\s|$)/.test(leaf);
+    return !isBlank(leaf) && getIndent(leaf) < 4 && !matchFence(leaf) && !isHorizontalRule(leaf) && !/^ {0,3}#{1,6}(?:\s|$)/.test(leaf);
   };
 
   /**
@@ -1310,11 +1312,11 @@
     const item = matchListItem(lines[start]);
     const itemLines = [item.content];
     let next = start + 1,
-      blank = !item.content.trim(),
+      blank = isBlank(item.content),
       separated = false;
     while (next < lines.length) {
       const line = lines[next];
-      if (!line.trim()) {
+      if (isBlank(line)) {
         if (next === start + 1 && blank) {
           next++;
           separated = true;
@@ -1334,7 +1336,7 @@
       }
       next++;
     }
-    while (itemLines.length && !itemLines.at(-1).trim()) itemLines.pop();
+    while (itemLines.length && isBlank(itemLines.at(-1))) itemLines.pop();
     return { lines: itemLines, next, separated };
   };
 
@@ -1364,7 +1366,7 @@
       result.state.fence = { marker: fence[1][0], length: fence[1].length };
       return result;
     }
-    if (!text.trim()) {
+    if (isBlank(text)) {
       result.type = "blank";
       return result;
     }
@@ -1625,7 +1627,7 @@
     const blockOptions = { ...options, withTables: false };
     let remainingPadding = 65536;
     let index = start + 2;
-    while (index < lines.length && lines[index].trim()) {
+    while (index < lines.length && !isBlank(lines[index])) {
       if (startsBlock(lines, index, blockOptions)) break;
       const cells = splitTableRow(lines[index]);
       // Bound the number of empty DOM cells a short, uneven source table can generate.
@@ -1805,11 +1807,11 @@
     for (let index = 0; index < lines.length; ) {
       const line = lines[index];
       // Skip blank lines.
-      if (!line.trim() || /^ {0,3}\[\/\/\]:\s*#\s*(?:\(.*\)|".*"|'.*')\s*$/.test(line)) {
+      if (isBlank(line) || /^ {0,3}\[\/\/\]:\s*#\s*(?:\(.*\)|".*"|'.*')\s*$/.test(line)) {
         index += 1;
         continue;
       }
-      if (index && !lines[index - 1].trim() && parent.firstChild) loose = true;
+      if (index && isBlank(lines[index - 1]) && parent.firstChild) loose = true;
       // Render fenced code.
       if (matchFence(line)) {
         index = appendFencedCode(parent, lines, index, options);
@@ -1817,8 +1819,8 @@
       }
       if (getIndent(line) >= 4) {
         const body = [];
-        while (index < lines.length && (!lines[index].trim() || getIndent(lines[index]) >= 4)) body.push(removeIndent(lines[index++], 4));
-        while (body.length && !body.at(-1).trim()) body.pop();
+        while (index < lines.length && (isBlank(lines[index]) || getIndent(lines[index]) >= 4)) body.push(removeIndent(lines[index++], 4));
+        while (body.length && isBlank(body.at(-1))) body.pop();
         appendCodeBlock(parent, body, "", options);
         continue;
       }
@@ -1912,21 +1914,21 @@
         continue;
       }
       // Render paragraphs until a blank line or another recognized block begins.
-      const paragraphLines = [line.trimStart()];
+      const paragraphLines = [line.replace(/^[ \t]+/, "")];
       let next = index + 1;
       let underline;
-      while (next < lines.length && lines[next].trim()) {
+      while (next < lines.length && !isBlank(lines[next])) {
         // A setext underline contains only one kind of marker, equals signs or dashes, after up to three spaces of indent.
         underline = !lazy?.has(next) && /^ {0,3}(=+|-+)[ \t]*$/.exec(lines[next]);
         if (underline || startsBlock(lines, next, options)) break;
-        paragraphLines.push(lines[next++].trimStart());
+        paragraphLines.push(lines[next++].replace(/^[ \t]+/, ""));
       }
       let source = paragraphLines.join("\n");
       // Reference definitions belong to the whole document, even when nested in a container.
       source = consumeDefinitions(source, options[REFERENCES]);
       if (source) {
         const element = underline ? node(underline[1][0] === "=" ? "h1" : "h2", "byMDheading") : node("p", "byMDparagraph");
-        appendInline(element, source.trimEnd(), options);
+        appendInline(element, source.replace(/[ \t]+$/, ""), options);
         parent.appendChild(element);
         if (underline) next++;
       }
