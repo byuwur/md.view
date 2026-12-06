@@ -2050,6 +2050,66 @@
     if (typeof options.headingIdPrefix !== "string") throw new TypeError("headingIdPrefix must be a string.");
     const content = document.createElement("div");
     content.className = "byMDcontent";
+    let headingScroll;
+    content.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest('a[href^="#"]');
+      if (!link?.hash) return;
+      let id;
+      try {
+        id = decodeURIComponent(link.hash.slice(1));
+      } catch {
+        return;
+      }
+      const heading = content.ownerDocument.getElementById(id);
+      if (!heading?.classList.contains("byMDheading") || !content.contains(heading)) return;
+
+      event.preventDefault();
+      headingScroll?.abort();
+      const toolbar = element.querySelector(":scope > .byVIEWtoolbar:first-child");
+      content.style.setProperty("--_md-heading-inset", (toolbar?.getBoundingClientRect().height ?? 0) + "px");
+      heading.dataset.byMdScroll = "";
+      const positions = [];
+      for (let parent = heading.parentElement; parent; parent = parent.parentElement) {
+        if (parent.tagName === "DETAILS" && content.contains(parent)) parent.open = true;
+        if (options.animations && (parent.scrollHeight > parent.clientHeight || parent.scrollWidth > parent.clientWidth)) {
+          positions.push({ parent, left: parent.scrollLeft, top: parent.scrollTop });
+        }
+      }
+      // Let the browser set the hash, focus and exact landing position, including in srcdoc.
+      global.location.assign(global.location.href.split("#")[0] + link.hash);
+      requestAnimationFrame(() => delete heading.dataset.byMdScroll);
+      const moves = [];
+      for (const { parent, left, top } of positions) {
+        const dx = parent.scrollLeft - left,
+          dy = parent.scrollTop - top;
+        if (dx || dy) moves.push({ parent, left, top, dx, dy });
+      }
+      if (!moves.length) return;
+      const scrollToProgress = (progress) => {
+        for (const { parent, left, top, dx, dy } of moves) {
+          parent.scrollTo({ left: left + dx * progress, top: top + dy * progress, behavior: "instant" });
+        }
+      };
+      // Rewind before the first paint and ease to the measured destination independently of browser smooth-scroll settings.
+      scrollToProgress(0);
+      const interaction = new AbortController();
+      headingScroll = interaction;
+      const stop = () => interaction.abort();
+      for (const type of ["wheel", "pointerdown", "keydown", "popstate", "pagehide"]) {
+        global.addEventListener(type, stop, { capture: true, passive: true, signal: interaction.signal });
+      }
+      const start = performance.now();
+      const step = (now) => {
+        if (interaction.signal.aborted) return;
+        if (!heading.isConnected || !heading.matches(":target")) return stop();
+        const t = options.animations ? Math.min(1, Math.max(0, (now - start) / 320)) : 1;
+        scrollToProgress(t * t * (3 - 2 * t));
+        if (t < 1) requestAnimationFrame(step);
+        else stop();
+      };
+      requestAnimationFrame(step);
+    });
     applyContentAppearance(element, options, content);
     sourceRequests.get(element)?.abort();
     sourceRequests.delete(element);

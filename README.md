@@ -419,6 +419,8 @@ The playground pins its CODE dependency to a numbered release; documentation exa
 
 `## Installation` gets `installation`; repeated headings get suffixes such as `example-1`. Nested headings also receive IDs. Link with `[Installation](#installation)`. With `{ headingIdPrefix: "guide-" }`, both the heading and its local link use `guide-installation`. Links to other page anchors keep their original targets.
 
+Heading links scroll smoothly when `animations` is on and jump immediately when it is off. The heading lands below the top toolbar, including when its controls wrap.
+
 #### Links and raw HTML
 
 Links accept relative paths, anchors, and `http`, `https`, `ftp`, `ftps`, `mailto`, `tel`, or `xmpp`. Links/images reject executable schemes including `javascript:` and `data:`.

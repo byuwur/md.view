@@ -70,8 +70,13 @@
 }
 .byMDheading {
   margin: 1.5em 0 0.625em;
+  scroll-margin-top: var(--_md-heading-inset, 0px);
   font-weight: 600;
   line-height: 1.25;
+}
+/* Measure the native fragment destination before the viewer animates the scroll. */
+:has(.byMDheading[data-by-md-scroll]) {
+  scroll-behavior: auto;
 }
 .byMDdocument h1,
 .byMDdocument h2 {
@@ -536,6 +541,10 @@
 .byMDdocument.byVIEWmotion details[open]::details-content {
   block-size: auto;
   opacity: 1;
+}
+/* A fragment needs its disclosure at full height when the browser positions the heading. */
+.byMDdocument.byVIEWmotion details:has(.byMDheading[data-by-md-scroll])::details-content {
+  transition: none !important;
 }
 /* Disabling motion also cancels host-page transitions inside this viewer. */
 .byMDdocument:not(.byVIEWmotion),

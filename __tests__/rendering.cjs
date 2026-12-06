@@ -79,6 +79,58 @@ test("MD library", { timeout: 30000 }, async (t) => {
     });
   });
 
+  await t.test("heading links clear live controls and reveal nested sections in a scrolling embed", async (t) => {
+    const page = await browser.newPage({ reducedMotion: "no-preference" });
+    t.after(() => page.close());
+    page.setDefaultTimeout(5000);
+    await page.route("https://guide.test/", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><main></main>" }));
+    await page.goto("https://guide.test/");
+    await page.addStyleTag({ path: path.join(__dirname, "../md.css") });
+    await page.addScriptTag({ path: path.join(__dirname, "../md.js") });
+    await page.evaluate(() => {
+      const box = document.createElement("section");
+      box.id = "anchor-box";
+      box.style.cssText = "width: 260px; height: 320px; overflow: auto";
+      document.body.prepend(box);
+      const host = box.appendChild(document.createElement("div"));
+      const paragraphs = "Paragraph.\n\n".repeat(30);
+      const source = "[Jump](#caf%C3%A9)\n\n" + paragraphs + "<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\n## Café\n\n</details>\n\n</details>\n\n" + paragraphs;
+      window.anchorViewer = byMDviewer(host, source, { headingIdPrefix: "guide-" });
+      box.addEventListener(
+        "click",
+        () => {
+          window.headingPositions = [box.scrollTop];
+        },
+        true
+      );
+      box.addEventListener("scroll", () => window.headingPositions?.push(box.scrollTop));
+    });
+    const jump = page.locator("#anchor-box .byMDlink");
+    const checkLanding = async (animated) => {
+      await page.locator("#anchor-box").evaluate((box) => box.scrollTo({ top: 0, behavior: "instant" }));
+      await jump.press("Enter");
+      await page.waitForFunction(() => {
+        const box = document.getElementById("anchor-box");
+        const target = box.querySelector(".byMDheading:target");
+        const toolbar = box.querySelector(".byVIEWtoolbar:first-child");
+        const expected = box.getBoundingClientRect().top + (toolbar?.getBoundingClientRect().height ?? 0);
+        return target && box.scrollTop > 0 && Math.abs(target.getBoundingClientRect().top - expected) < 2;
+      });
+      const movedInSteps = await page.locator("#anchor-box").evaluate((box) => window.headingPositions.some((y) => y > window.headingPositions[0] && y < box.scrollTop));
+      assert.equal(movedInSteps, animated, "Only animated jumps should pass through intermediate positions");
+    };
+    await checkLanding(true);
+    assert.equal(await page.locator("#anchor-box details[open]").count(), 2);
+    await page.evaluate(() => anchorViewer.setOptions({ controlsCompact: false, controlsSize: "xl" }));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await checkLanding(true);
+    await page.evaluate(() => anchorViewer.setOptions({ animations: false, controlsPosition: "bottom" }));
+    await checkLanding(false);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.evaluate(() => anchorViewer.setOptions({ toolbar: false }));
+    await checkLanding(false);
+  });
+
   await t.test("switches dialects on the mounted document and keeps feature options", async () => {
     const snapshot = await page.evaluate(() => {
       const source = "Setext\n======\n\nwww.example.org ~~gone~~\n\n- [x] task\n\nA | B\n--- | ---\nx | y\n\n\tlet n = 1;\n";
