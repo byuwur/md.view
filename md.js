@@ -698,6 +698,21 @@
     return value.slice(0, end);
   };
 
+  // CommonMark tag names and attributes include custom names, optional values and line endings.
+  // The viewer separately decides which complete tokens it can mount.
+  const HTML_TAG = /^<(?:\/[a-z][a-z\d-]*[ \t\n]*|[a-z][a-z\d-]*(?:[ \t\n]+[a-z_:][\w.:-]*(?:[ \t\n]*=[ \t\n]*(?:"[^"]*"|'[^']*'|[^\s"'=<>\x60]+))?)*[ \t\n]*\/?)>/i;
+  const rawInline = (source, dialect) => {
+    if (source.startsWith("<!--")) {
+      // The published GFM grammar predates CommonMark's short comments and relaxed interior hyphens.
+      const comment = dialect === "gfm" ? /^<!--(?!>|->)(?:(?!--)[\s\S])*?(?<!-)-->/ : /^<!--(?:-?>|[\s\S]*?-->)/;
+      return comment.exec(source)?.[0];
+    }
+    if (source.startsWith("<?")) return /^<\?[\s\S]*?\?>/.exec(source)?.[0];
+    if (source.startsWith("<![CDATA[")) return /^<!\[CDATA\[[\s\S]*?\]\]>/.exec(source)?.[0];
+    if (source.startsWith("<!")) return (dialect === "gfm" ? /^<![A-Z]+(?:[ \t\n]+[^>]*)?>/ : /^<![A-Za-z][^>]*>/).exec(source)?.[0];
+    return HTML_TAG.exec(source)?.[0];
+  };
+
   /** Accept only README formatting elements and their supported attributes. */
   const readInlineHTML = (source, withImages, withLinks) => {
     const simple = /^<(\/?)(kbd|sub|sup|b|strong|i|em|ins|del|s|mark|code|a|p|div|pre|table|thead|tbody|tr|th|td|blockquote)[ \t]*>/i.exec(source);
@@ -774,28 +789,16 @@
     };
     for (let i = 0; i < text.length; ) {
       const char = text[i];
-      if (renderHTML && text.startsWith("<!--", i)) {
-        // Consume a comment through its first terminator or end of input, including the short empty-comment forms.
-        const match = /^<!--(?:-?>|[\s\S]*?(?:-->|$))/.exec(text.slice(i))[0];
-        literal(i);
-        tokens.push({ type: "comment", text: match === "<!-->" || match === "<!--->" ? "" : match.slice(4).replace(/-->$/, ""), from: i, to: i + match.length });
-        i += match.length;
-        start = i;
-        continue;
-      }
       if (renderHTML && char === "<") {
-        const html = readInlineHTML(text.slice(i), withImages, withLinks);
-        if (html) {
+        const raw = rawInline(text.slice(i), options.dialect);
+        if (raw) {
+          let token;
+          if (raw.startsWith("<!--")) token = { type: "comment", text: raw.slice(4, -3) };
+          else token = readInlineHTML(raw, withImages, withLinks) || { type: "text", text: raw };
           literal(i);
-          tokens.push({ ...html, from: i, to: i + html.length });
-          i += html.length;
+          tokens.push({ ...token, from: i, to: i + raw.length });
+          i += raw.length;
           start = i;
-          continue;
-        }
-        // Unsupported tags remain literal, including Markdown punctuation inside their attributes.
-        const tag = /^<\/?[a-z][a-z\d-]*(?:\s+[a-z_:][\w.:-]*(?:\s*=\s*(?:'[^']*'|"[^"]*"|[^\s"'=<>\x60]+))?)*\s*\/?>/i.exec(text.slice(i));
-        if (tag) {
-          i += tag[0].length;
           continue;
         }
       }
@@ -1095,11 +1098,11 @@
         }
         let end = line.indexOf("-->", i + 4);
         if (end < 0) {
-          const rest = [];
-          while (++index < lines.length) {
-            rest.push(lines[index]);
-            if (lines[index].includes("-->")) break;
-          }
+          let close = index + 1;
+          while (close < lines.length && !lines[close].includes("-->") && !isBlank(lines[close])) close++;
+          if (close === lines.length || !lines[close].includes("-->")) break;
+          const rest = lines.slice(index + 1, close + 1);
+          index = close;
           const offset = line.length;
           line += "\n" + rest.join("\n");
           end = line.indexOf("-->", offset);
@@ -1229,16 +1232,27 @@
     return alignments;
   };
 
+  // HTML block types 1–5 end at a delimiter, even across blank lines. Types 6–7 end at a blank line.
+  const BLOCK_TAG =
+    /^ {0,3}<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?=[ \t]|\/?>|$)/i;
   const isBlank = (line) => /^[ \t]*$/.test(line);
-
-  // Block tags and raw-text tags have different stopping rules. Require a tag-name boundary so a longer name cannot match.
-  const HTML_BLOCK = /^ {0,3}<(?:\/?(?:blockquote|div|p|table|thead|tbody|tr|th|td)|pre)(?=[ \t/>]|$)/i;
-  const LITERAL_HTML = /^ {0,3}<(script|style|textarea|title)(?=[ \t>]|$)/i;
-  const standaloneHTML = (line, options) => {
-    if (!/^ {0,3}</.test(line)) return false;
-    const source = line.trim();
-    const tag = readInlineHTML(source, options.withImages, options.withLinks);
-    return tag && tag.length === source.length;
+  const htmlBlockEnd = (line, dialect, interrupt = false) => {
+    if (!/^ {0,3}</.test(line)) return;
+    const source = line.trimStart();
+    const raw = /^<(pre|script|style|textarea)(?=[ \t>]|$)/i.exec(source);
+    if (raw && (dialect !== "gfm" || raw[1].toLowerCase() !== "textarea")) return dialect === "gfm" ? /<\/(?:pre|script|style)>/i : /<\/(?:pre|script|style|textarea)>/i;
+    if (source.startsWith("<!--")) return /-->/;
+    if (source.startsWith("<?")) return /\?>/;
+    if (source.startsWith("<![CDATA[")) return /\]\]>/;
+    if ((dialect === "gfm" ? /^<![A-Z]/ : /^<![A-Za-z]/).test(source)) return />/;
+    if (BLOCK_TAG.test(line) && !(dialect === "gfm" && /^<\/?search(?=[ \t/>]|$)/i.test(source))) return null;
+    // A complete tag (type 7) cannot interrupt an existing paragraph.
+    if (!interrupt) {
+      // Closing tags always qualify. The older GFM grammar includes textarea among ordinary open tags.
+      if (/^<(?:script|style|pre)(?=[ \t/>]|$)/i.test(source) || (dialect !== "gfm" && /^<textarea(?=[ \t/>]|$)/i.test(source))) return;
+      const tag = HTML_TAG.exec(source);
+      if (tag && isBlank(source.slice(tag[0].length))) return null;
+    }
   };
 
   /** GFM requires the header and delimiter rows to have equal cell counts. */
@@ -1255,9 +1269,9 @@
    */
   const startsBlock = (lines, index, options) => {
     const line = lines[index] || "";
-    if (isBlank(line) || /^ {0,3}<!--/.test(line) || /^\s*\[\/\/\]:/.test(line)) return true;
+    if (isBlank(line) || (/^\s*\[\/\/\]:/.test(line))) return true;
     if (matchFence(line)) return true;
-    if (HTML_BLOCK.test(line) || LITERAL_HTML.test(line) || DETAILS_OPEN.test(line) || DETAILS_CLOSE.test(line)) return true;
+    if (htmlBlockEnd(line, options.dialect, true) !== undefined) return true;
     if (/^ {0,3}#{1,6}(?:\s+|$)/.test(line)) return true;
     if (/^ {0,3}>/.test(line)) return true;
     if (isHorizontalRule(line)) return true;
@@ -1807,7 +1821,7 @@
     for (let index = 0; index < lines.length; ) {
       const line = lines[index];
       // Skip blank lines.
-      if (isBlank(line) || /^ {0,3}\[\/\/\]:\s*#\s*(?:\(.*\)|".*"|'.*')\s*$/.test(line)) {
+      if (isBlank(line) || (/^ {0,3}\[\/\/\]:\s*#\s*(?:\(.*\)|".*"|'.*')\s*$/.test(line))) {
         index += 1;
         continue;
       }
@@ -1822,15 +1836,6 @@
         while (index < lines.length && (isBlank(lines[index]) || getIndent(lines[index]) >= 4)) body.push(removeIndent(lines[index++], 4));
         while (body.length && isBlank(body.at(-1))) body.pop();
         appendCodeBlock(parent, body, "", options);
-        continue;
-      }
-      if (/^ {0,3}<!--/.test(line)) {
-        const comment = [line];
-        if (!/^ {0,3}<!---?>/.test(line)) {
-          while (!comment.at(-1).includes("-->") && index + 1 < lines.length) comment.push(lines[++index]);
-        }
-        appendInline(parent, comment.join("\n") + "\n", options, true);
-        index++;
         continue;
       }
       const opening = line.match(DETAILS_OPEN);
@@ -1858,26 +1863,17 @@
           continue;
         }
       }
-      // Structural HTML reads literally until a blank line; preformatted HTML ends at its closing tag.
-      const pre = /^ {0,3}<pre(?=[ \t>])/i.test(line);
-      const literal = LITERAL_HTML.exec(line);
-      if (literal) {
-        const close = new RegExp("</" + literal[1] + ">", "i");
-        const raw = [line];
-        while (!close.test(raw.at(-1)) && index + 1 < lines.length) raw.push(lines[++index]);
-        parent.appendChild(node("p", "byMDparagraph", raw.join("\n")));
-        index++;
-        continue;
-      }
-      if (HTML_BLOCK.test(line) || standaloneHTML(line, options)) {
-        const raw = [line];
-        while (index + 1 < lines.length) {
-          const next = lines[index + 1];
-          if (pre ? /<\/pre>/i.test(raw.at(-1)) : !next.trim() || DETAILS_OPEN.test(next) || DETAILS_CLOSE.test(next)) break;
-          raw.push(lines[++index]);
+      const end = htmlBlockEnd(line, options.dialect);
+      if (end !== undefined) {
+        const start = index++;
+        while (index < lines.length) {
+          if (end ? end.test(lines[index - 1]) : isBlank(lines[index])) break;
+          if (!end && (DETAILS_OPEN.test(lines[index]) || DETAILS_CLOSE.test(lines[index]))) break;
+          index++;
         }
-        appendInline(parent, raw.join("\n") + "\n", options, true);
-        index++;
+        const raw = lines.slice(start, index).join("\n") + "\n";
+        if (/^ {0,3}<(?:script|style|textarea|title)(?=[ \t>]|$)/i.test(line)) parent.appendChild(node("p", "byMDparagraph", raw.slice(0, -1)));
+        else appendInline(parent, raw, options, true);
         continue;
       }
       // Render ATX headings from H1 through H6.
