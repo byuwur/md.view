@@ -3,6 +3,7 @@
  * Desc: Bounded, offline checks for the public MD renderer contract.
  */
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { chromium, firefox, webkit } = require("playwright");
@@ -102,6 +103,10 @@ test("MD library", { timeout: 30000 }, async (t) => {
       "",
       '<kbd class="foreign">Label</kbd>',
       "",
+      "<details>",
+      "<summary>Icon</summary>",
+      '<img src="./logo.svg">',
+      "</details>",
       "# After"
     ].join("\n");
     await page.evaluate((source) => byMDviewer(root, source), source);
@@ -112,6 +117,7 @@ test("MD library", { timeout: 30000 }, async (t) => {
     assert.match(await content.locator("div:has(> p strong)").textContent(), /\*literal\*/);
     assert.equal(await content.locator("div > p > strong").textContent(), "Markdown");
     assert.equal(await content.locator('[class="foreign"]').count(), 0);
+    assert.equal(await content.locator("details img").count(), 1);
     assert.equal(await content.locator(":scope > h1").textContent(), "After");
   });
 
@@ -167,6 +173,55 @@ test("MD library", { timeout: 30000 }, async (t) => {
     );
     assert.equal(await page.locator("#viewer img, #viewer script, #viewer a[href^='javascript:']").count(), 0);
     assert.equal(await page.evaluate(() => window.injected), undefined);
+  });
+
+  await t.test("renders the project's README with native keyboard-operable disclosures and inline icons", async () => {
+    const readme = fs.readFileSync(path.join(__dirname, "../README.md"), "utf8");
+    await page.evaluate((source) => byMDviewer(root, source, { animations: false, codeHighlighting: false }), readme);
+    const section = page.locator(".byMDcontent details").filter({ has: page.locator("summary", { hasText: /^\s*React\s*$/ }) });
+    const summary = section.locator("summary");
+    assert.equal(await summary.locator("img").getAttribute("width"), "18");
+    assert.equal(await summary.locator("img").getAttribute("alt"), "");
+    assert.equal(await section.locator("pre").first().isVisible(), false);
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await section.locator("pre").first().isVisible(), true);
+    assert.equal(await page.locator("h3 img").first().getAttribute("width"), "18");
+  });
+
+  await t.test("nests Markdown disclosures, preserves literal tags in code, and respects image options", async () => {
+    const source = [
+      "<details open>",
+      "<summary>Outer **label**</summary>",
+      "<details>",
+      "<summary>Inner</summary>",
+      "```html",
+      "</details>",
+      "```",
+      "- item",
+      "</details>",
+      "Still inside",
+      "</details>",
+      "After<br />break",
+      "`<br>`",
+      "<img alt='A &amp; B' title='x > y' height=12 src='./ok.png'>"
+    ].join("\n");
+    await page.evaluate((source) => {
+      window.disclosureView = byMDviewer(root, source, { codeHighlighting: false });
+    }, source);
+    const content = page.locator(".byMDcontent");
+    assert.equal(await content.locator("details[open] > summary strong").textContent(), "label");
+    assert.equal(await content.locator("details > details pre code").textContent(), "</details>\n");
+    assert.equal(await content.locator("details > details li").count(), 1);
+    assert.equal(await content.locator("details[open] > p").textContent(), "Still inside");
+    assert.equal(await content.locator(":scope > p br").count(), 1);
+    assert.equal(await content.locator(":scope > p code").textContent(), "<br>");
+    assert.equal(await content.locator("img").getAttribute("alt"), "A & B");
+    assert.equal(await content.locator("img").getAttribute("title"), "x > y");
+    assert.equal(await content.locator("img").getAttribute("height"), "12");
+    await page.evaluate(() => window.disclosureView.setOptions({ withImages: false }));
+    assert.equal(await content.locator("img").count(), 0);
+    assert.equal(await page.evaluate(() => byMDviewer.parseInline("<img src='./ok.png'>")[0].type), "text");
   });
 
   await t.test("the header previews and copies rendered text or the current Markdown", async (t) => {

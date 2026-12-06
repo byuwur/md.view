@@ -28,6 +28,10 @@
   const SOURCE_BASE = Symbol("sourceBase");
   const HTML_TAGS = Symbol("htmlTags");
 
+  // A disclosure delimiter occupies its own line with up to three leading spaces. The optional open attribute also accepts a value.
+  const DETAILS_OPEN = /^ {0,3}<details(?:[ \t]+(open)(?:[ \t]*=[ \t]*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)?[ \t]*>[ \t]*$/i;
+  const DETAILS_CLOSE = /^ {0,3}<\/details[ \t]*>[ \t]*$/i;
+
   const SAFE_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:", "ftp:", "ftps:", "xmpp:"]);
 
   const SAFE_IMAGE_PROTOCOLS = new Set(["http:", "https:"]);
@@ -1250,7 +1254,7 @@
     const line = lines[index] || "";
     if (!line.trim() || /^ {0,3}<!--/.test(line) || /^\s*\[\/\/\]:/.test(line)) return true;
     if (matchFence(line)) return true;
-    if (HTML_BLOCK.test(line) || LITERAL_HTML.test(line)) return true;
+    if (HTML_BLOCK.test(line) || LITERAL_HTML.test(line) || DETAILS_OPEN.test(line) || DETAILS_CLOSE.test(line)) return true;
     if (/^ {0,3}#{1,6}(?:\s+|$)/.test(line)) return true;
     if (/^ {0,3}>/.test(line)) return true;
     if (isHorizontalRule(line)) return true;
@@ -1784,6 +1788,7 @@
   function renderBlocks(parent, lines, options, lazy) {
     if (lines.some((line) => line.includes("<!--"))) lines = commentLines(lines, options);
     let loose = false;
+    const disclosureParents = [];
     for (let index = 0; index < lines.length; ) {
       const line = lines[index];
       // Skip blank lines.
@@ -1813,6 +1818,31 @@
         index++;
         continue;
       }
+      const opening = line.match(DETAILS_OPEN);
+      if (opening) {
+        const details = document.createElement("details");
+        details.open = !!opening[1];
+        disclosureParents.push(parent);
+        parent.appendChild(details);
+        parent = details;
+        index++;
+        continue;
+      }
+      if (disclosureParents.length && DETAILS_CLOSE.test(line)) {
+        parent = disclosureParents.pop();
+        index++;
+        continue;
+      }
+      if (disclosureParents.length && !parent.firstChild) {
+        const label = line.match(/^ {0,3}<summary[ \t]*>(.*?)<\/summary[ \t]*>[ \t]*$/i);
+        if (label) {
+          const summary = document.createElement("summary");
+          appendInline(summary, label[1], options);
+          parent.appendChild(summary);
+          index++;
+          continue;
+        }
+      }
       // Structural HTML reads literally until a blank line; preformatted HTML ends at its closing tag.
       const pre = /^ {0,3}<pre(?=[ \t>])/i.test(line);
       const literal = LITERAL_HTML.exec(line);
@@ -1828,7 +1858,7 @@
         const raw = [line];
         while (index + 1 < lines.length) {
           const next = lines[index + 1];
-          if (pre ? /<\/pre>/i.test(raw.at(-1)) : !next.trim()) break;
+          if (pre ? /<\/pre>/i.test(raw.at(-1)) : !next.trim() || DETAILS_OPEN.test(next) || DETAILS_CLOSE.test(next)) break;
           raw.push(lines[++index]);
         }
         appendInline(parent, raw.join("\n") + "\n", options, true);
