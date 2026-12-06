@@ -1149,7 +1149,7 @@
     return cells;
   };
 
-  const splitTableRow = (line) => tableCells(line).map((cell) => cell.text);
+  const splitTableRow = (line) => tableCells(line).map((cell) => cell.text.replace(/\\\|/g, "|"));
 
   /**
    * Parses a Markdown table separator row.
@@ -1163,8 +1163,9 @@
     if (!cells.length) return null;
     const alignments = [];
     for (const cell of cells) {
-      const value = cell.replace(/\s/g, "");
-      if (!/^:?-{3,}:?$/.test(value)) return null;
+      const value = cell.trim();
+      // A delimiter cell contains only dashes with optional colons at its edges. The colons set the column alignment.
+      if (!/^:?-+:?$/.test(value)) return null;
       if (value.startsWith(":") && value.endsWith(":")) alignments.push("center");
       else if (value.endsWith(":")) alignments.push("right");
       else if (value.startsWith(":")) alignments.push("left");
@@ -1172,6 +1173,9 @@
     }
     return alignments;
   };
+
+  /** GFM requires the header and delimiter rows to have equal cell counts. */
+  const isTableHeader = (line, next, options) => options.withTables && next && line.includes("|") && parseTableDelimiter(next)?.length === tableCells(line).length;
 
   /**
    * Determines whether a line begins a new
@@ -1191,7 +1195,7 @@
     if (isHorizontalRule(line)) return true;
     const item = matchListItem(line);
     if (item?.content.trim() && (!item.ordered || item.start === 1)) return true;
-    if (options.withTables && index + 1 < lines.length && line.includes("|") && parseTableDelimiter(lines[index + 1])) return true;
+    if (isTableHeader(line, lines[index + 1], options)) return true;
     return false;
   };
 
@@ -1450,14 +1454,17 @@
     thead.appendChild(headRow);
     table.appendChild(thead);
     const tbody = document.createElement("tbody");
+    const blockOptions = { ...options, withTables: false };
+    let remainingPadding = 65536;
     let index = start + 2;
-    while (index < lines.length && lines[index].trim() && lines[index].includes("|")) {
-      if (startsBlock(lines, index, { ...options, withTables: false })) break;
+    while (index < lines.length && lines[index].trim()) {
+      if (startsBlock(lines, index, blockOptions)) break;
       const cells = splitTableRow(lines[index]);
+      // Bound the number of empty DOM cells a short, uneven source table can generate.
+      remainingPadding -= Math.max(0, headers.length - cells.length);
+      if (remainingPadding < 0) break;
       const row = document.createElement("tr");
-      // Keep extra body cells instead of silently dropping data from an uneven table row.
-      const width = Math.max(headers.length, cells.length);
-      for (let column = 0; column < width; column++) {
+      for (let column = 0; column < headers.length; column++) {
         const td = document.createElement("td");
         if (alignments[column]) td.classList.add(`byMDalign-${alignments[column]}`);
         appendInline(td, cells[column] || "", options);
@@ -1658,7 +1665,7 @@
         continue;
       }
       // Render GFM tables.
-      if (options.withTables && index + 1 < lines.length && line.includes("|") && parseTableDelimiter(lines[index + 1])) {
+      if (isTableHeader(line, lines[index + 1], options)) {
         index = appendTable(parent, lines, index, options);
         continue;
       }
