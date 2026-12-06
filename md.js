@@ -1703,6 +1703,18 @@
         }
       }
     }
+    const status = options.codeStatusBar && code.querySelector(".byCODEstatus");
+    if (status && status.dataset.label) {
+      // CODE.view supplies the count even when the declared language has no syntax highlighter.
+      const detail = status.dataset.label.split(" · ").at(-1);
+      const label = options.showCodeLanguage && language ? language + " · " + detail : detail;
+      status.dataset.label = label;
+      status.parentElement.setAttribute("aria-label", label);
+    } else if (options.showCodeLanguage && code.dataset.language) {
+      pre.classList.add("byMDshowLanguage");
+      pre.setAttribute("role", "group");
+      pre.setAttribute("aria-label", language);
+    }
     pre.appendChild(code);
     parent.appendChild(pre);
   };
@@ -1958,6 +1970,7 @@
    * @param {boolean} [options.withTasks=true]
    * @param {boolean} [options.withStrikethrough=true]
    * @param {boolean} [options.codeHighlighting=true] - Highlights fences when CODE.view is loaded.
+   * @param {boolean} [options.showCodeLanguage=true] - Show the language declared on a code fence.
    * @param {boolean} [options.codeLineNumbers=false] - Adds non-copying line-number gutters to fences.
    * @param {boolean} [options.codeStatusBar=false] - Shows the language and line count above fences.
    * @param {boolean} [options.breaks=false]
@@ -1992,6 +2005,7 @@
       withTasks = true,
       withStrikethrough = true,
       codeHighlighting = true,
+      showCodeLanguage = true,
       codeLineNumbers = false,
       codeStatusBar = false,
       breaks = false,
@@ -2018,6 +2032,7 @@
       withTasks,
       withStrikethrough,
       codeHighlighting,
+      showCodeLanguage,
       codeLineNumbers,
       codeStatusBar,
       breaks,
@@ -2140,6 +2155,7 @@
           "withTasks",
           "withStrikethrough",
           "codeHighlighting",
+          "showCodeLanguage",
           "codeLineNumbers",
           "codeStatusBar",
           "breaks",

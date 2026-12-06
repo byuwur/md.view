@@ -138,6 +138,22 @@
   background: #0000;
   white-space: pre;
 }
+.byMDshowLanguage > code::before {
+  content: attr(data-language);
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--by-md-muted);
+  font:
+    600 0.8em/1.4 system-ui,
+    sans-serif;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+.byMDshowLanguage > code:not(:has(> .byCODEblock))::before {
+  margin-block-start: -0.5rem;
+  margin-inline-start: -0.5rem;
+}
 .byMDcodeBlock:has(.byCODEblock) {
   --by-view-border: var(--by-md-border);
   --by-view-bg: var(--by-md-code-bg);

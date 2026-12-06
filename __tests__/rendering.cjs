@@ -43,6 +43,23 @@ test("MD library", { timeout: 30000 }, async (t) => {
     assert.match(await page.locator(".byMDcontent pre").textContent(), /const n = 1;/);
   });
 
+  await t.test("code language labels follow the fence and can be switched independently of highlighting", async () => {
+    const source = ["```JavaScript extra", "run();", "```", "", "~~~~custom-lang", "two", "~~~~", "", "```", "three", "```", "", "    four"].join("\n");
+    const result = await page.evaluate((source) => {
+      const api = byMDviewer(root, source, { codeHighlighting: false });
+      const labels = () => Array.from(root.querySelectorAll("pre.byMDshowLanguage"), (pre) => pre.getAttribute("aria-label"));
+      const initial = labels();
+      const painted = getComputedStyle(root.querySelector("pre code"), "::before").content;
+      api.setOptions({ showCodeLanguage: false });
+      const hidden = labels();
+      api.setOptions({ showCodeLanguage: true });
+      return [initial, painted, hidden, labels(), root.querySelector("pre").textContent];
+    }, source);
+    assert.deepEqual(result[0], ["JavaScript", "custom-lang"]);
+    assert.ok(result[1] && !["none", "normal"].includes(result[1]));
+    assert.deepEqual(result.slice(2), [[], ["JavaScript", "custom-lang"], "run();\n"]);
+  });
+
   await t.test("prefixed documents keep their own heading links and preserve host links", async () => {
     const anchors = await page.evaluate(() => {
       const markdown = "[First](#install) [Again](#install-1) [Host](#contact)\n\n## Install\n\n## Install";
@@ -243,11 +260,12 @@ test("MD library", { timeout: 30000 }, async (t) => {
     assert.equal(await page.locator(".byMDcontent h1").textContent(), "current");
     const copy = page.locator(".byVIEWcopy");
     // Layout offsets exclude the button's press animation.
-    const layout = () => copy.evaluate((button) => ({
-      top: button.offsetTop,
-      height: button.offsetHeight,
-      width: button.offsetWidth
-    }));
+    const layout = () =>
+      copy.evaluate((button) => ({
+        top: button.offsetTop,
+        height: button.offsetHeight,
+        width: button.offsetWidth
+      }));
     const idle = await layout();
     await copy.hover();
     assert.equal(await copy.innerText(), "Copy");

@@ -104,6 +104,8 @@ export interface Options {
   withStrikethrough?: boolean;
   /** @default true */
   codeHighlighting?: boolean;
+  /** Show the language declared on a fenced code block. @default true */
+  showCodeLanguage?: boolean;
   /** @default false */
   codeLineNumbers?: boolean;
   /** @default false */

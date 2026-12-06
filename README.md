@@ -336,6 +336,7 @@ Pass options as the third argument, such as `byMDviewer(target, markdown, { brea
 | `withStrikethrough` | `true`              | Render `~~strikethrough~~`.                                                                                                         |
 | `codeHighlighting`  | `true`              | Highlight fenced code when CODE.view is loaded; `false` keeps plain code.                                                           |
 | `codeLineNumbers`   | `false`             | Show a framed code block with a line-number gutter.                                                                                 |
+| `showCodeLanguage`  | `true`              | Display the first word of a labeled code fence above its code. Also controls the language in the optional status row.              |
 | `codeStatusBar`     | `false`             | Show a framed code block with its language and line count.                                                                          |
 | `breaks`            | `false`             | Convert paragraph line breaks to `<br>`.                                                                                            |
 | `headingIdPrefix`   | `""`                | Prefix for heading IDs and matching local Markdown links. Use a different prefix for each document sharing a page.                  |
@@ -399,7 +400,7 @@ Keep the Markdown files too. For offline use, save all four files beside your HT
 
 Label fences with `js`, `javascript`, or another language supported by the code viewer; aliases work too. Blocks inherit the document's palette, mode, and text size, including High Contrast. Custom palettes can override `--by-code-comment`, `--by-code-keyword`, `--by-code-string`, `--by-code-number`, `--by-code-property`, and `--by-code-tag` on `.byMDdocument`.
 
-Only fenced blocks are enhanced, without extra toolbars. Inline code stays plain. Unknown languages stay uncolored; missing libraries or highlighting limits/errors leave the original code readable. No assets are fetched by the renderer. Loading the library later takes effect on the next render. Set `codeHighlighting: false` to opt out.
+Labeled fences show the author’s language identifier even without CODE.view. Omit the language for an unlabeled block, or use `setOptions({ showCodeLanguage: false })` to hide language labels. Code copying preserves the source. Inline code stays plain. Unknown languages stay uncolored; missing libraries or highlighting limits/errors leave the original code readable. No assets are fetched by the renderer. Loading the library later takes effect on the next render. Set `codeHighlighting: false` to opt out.
 
 Set `codeLineNumbers: true` and `codeStatusBar: true` for the code viewer's compact frame, gutter, and status row. Both are off by default and can be switched independently. They also work with `codeHighlighting: false` for uncolored source. These options use the code viewer's fragment API, without mounting a nested viewer; copy excludes the presentation labels.
 
