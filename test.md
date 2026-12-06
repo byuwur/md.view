@@ -1,93 +1,38 @@
-<!--
+# MD.view and MD.edit Markdown benchmark
 
-# MD.view TEST SOURCE
+Use this file to compare the rendered document in MD.view with MD.edit's **Preview**. Switch to **Source** in the editor to inspect the exact Markdown, including literal tabs, trailing spaces and hidden comments. The examples use the default GitHub Flavored Markdown (GFM) dialect. In MD.edit, select CommonMark to compare the same source.
 
-This block should NEVER appear in the rendered output.
+## Index
 
-# Hidden heading
+**Feature showcase**
 
-**hidden bold**
+1. [Text, line breaks and heading levels](#text-and-line-breaks)
+2. [Nested lists and quotes](#lists-and-quotes)
+3. [GFM tasks, tables, strike and autolinks](#release-checklist)
+4. [Fenced and indented code](#code-blocks)
+5. [Links, references and image sizes](#links-and-images)
+6. [README HTML and disclosures](#readme-html)
+7. [Literal and hidden text](#literal-and-hidden-text)
 
-- hidden list [hidden link](https://example.com)
+**Benchmark and edge cases**
 
-=============================================================================== -->
+1. [List termination](#lists-stop-before-the-next-block)
+2. [Comments around blocks](#comments-around-blocks)
+3. [Literal Markdown in nested fences](#literal-markdown-in-nested-fences)
+4. [Pipes and table boundaries](#pipes-and-table-boundaries)
+5. [URL punctuation](#url-punctuation)
+6. [Nested formatting and Unicode](#nested-formatting-and-unicode)
+7. [Whitespace and dividers](#whitespace-and-dividers)
+8. [Incomplete and disallowed input](#incomplete-and-disallowed-input)
+9. [Mixed block boundaries](#mixed-block-boundaries)
+10. [100-item ordering check](#ordering-check)
+11. [End marker](#end-marker)
 
-[//]: # "HIDDEN:MARKER"
-[//]: # "OPTIONAL:TEST BEGIN"
+## Text and line breaks
 
-# MD.view BenchMarkDown
+Use _asterisks_ or _underscores_ for emphasis, **two asterisks** or **two underscores** for strong emphasis, and **_three for both_**. Formatting can nest, as in **save the _original_ file**. The underscores in `release_candidate_1` also stay literal in plain text: release_candidate_1.
 
-A coverage and regression document for **MD.view**.
-
-This file intentionally mixes normal Markdown, edge cases, Unicode, URLs, nesting, escaping, comments, and repeated content.
-
-**Expected behavior:** supported Markdown should render consistently, hidden comments should remain hidden, raw HTML should remain text, and unsafe URLs should not become clickable links.
-
----
-
-## Test Index
-
-1. [Headings](#1-headings)
-2. [Paragraphs](#2-paragraphs)
-3. [Emphasis](#3-emphasis)
-4. [Inline Code](#4-inline-code)
-5. [Fenced Code](#5-fenced-code)
-6. [Escapes](#6-escapes)
-7. [HTML-Looking Text](#7-html-looking-text)
-8. [Hidden Comments](#8-hidden-comments)
-9. [Links](#9-links)
-10. [Autolinks](#10-autolinks)
-11. [Bare URLs and Emails](#11-bare-urls-and-emails)
-12. [Images](#12-images)
-13. [Unordered Lists](#13-unordered-lists)
-14. [Ordered Lists](#14-ordered-lists)
-15. [Nested Lists](#15-nested-lists)
-16. [Multiline List Items](#16-multiline-list-items)
-17. [Task Lists](#17-task-lists)
-18. [Blockquotes](#18-blockquotes)
-19. [Horizontal Rules](#19-horizontal-rules)
-20. [Tables](#20-tables)
-21. [Unicode](#21-unicode)
-22. [Whitespace and Empty Content](#22-whitespace-and-empty-content)
-23. [Special Characters](#23-special-characters)
-24. [Regression: List Termination](#24-regression-list-termination)
-25. [Regression: Comments Around Blocks](#25-regression-comments-around-blocks)
-26. [Regression: Markdown Inside Code](#26-regression-markdown-inside-code)
-27. [Regression: Pipes](#27-regression-pipes)
-28. [Regression: URL Punctuation](#28-regression-url-punctuation)
-29. [Regression: Nested Formatting](#29-regression-nested-formatting)
-30. [Malformed Markdown](#30-malformed-markdown)
-31. [Ordering / Volume Test](#31-ordering--volume-test)
-32. [Mixed Stress Test](#32-mixed-stress-test)
-33. [End Marker](#33-end-marker)
-
----
-
-## 1. Headings
-
-# Heading 1
-
-## Heading 2
-
-### Heading 3
-
-#### Heading 4
-
-##### Heading 5
-
-###### Heading 6
-
-### Heading With Closing Hashes
-
-### Heading containing **bold**, _italic_, `code`, and ~~strike~~
-
----
-
-## 2. Paragraphs
-
-This is a normal paragraph.
-
-This paragraph contains multiple source lines that should remain part of the same paragraph when `breaks` is `false`.
+A soft break sits between this line and this one. Try the viewer's soft line breaks setting to see the difference.
 
 This line ends with two spaces.  
 This should be a hard line break.
@@ -95,759 +40,376 @@ This should be a hard line break.
 This line ends with a backslash.\
 This should also be a hard line break.
 
-A paragraph with punctuation: ! @ # $ % ^ & \* ( ) \_ + - = [ ] { } ; : ' " , . / ? \ | ` ~
+Use \*literal asterisks\*, \[brackets\], or ``a span with a ` backtick``. Compare AT&amp;T, &#169; and &#x2605; with the literal code `&amp;`. Unicode text works directly too: café, こんにちは, مرحبًا, 🦋.
+
+<details>
+<summary>Heading levels and duplicate anchors</summary>
+
+# A Setext level one heading
+
+## A Setext level two heading
+
+### Checkpoint
+
+#### Review the copy
+
+##### Read it aloud
+
+###### Check the punctuation
+
+### Checkpoint
+
+[First checkpoint](#checkpoint) · [Second checkpoint](#checkpoint-1)
+
+</details>
 
 ---
 
-## 3. Emphasis
+## Lists and quotes
 
-**bold**
+- Prepare the guide.
+  1. Draft the text.
+  2. Add the examples.
+     - Keep the source next to the result.
+- Open it in Preview.
 
-**bold with underscores**
+5. Review the draft.
 
-_italic_
+   This second paragraph belongs to step five.
 
-_italic with underscores_
+6. Sign off on the copy.
 
-**_bold italic_**
+> A reader asked whether a quote can contain other blocks. This line continues the same quotation.
+>
+> > Yes. A quote can have another voice inside it.
+>
+> - It can also hold a list.
+> - A blank quoted line separates the blocks.
 
-**_bold italic with underscores_**
+The paragraph after the quote belongs to the document again.
 
-~~strikethrough~~
+## Release checklist
 
-**bold with _italic_ inside**
+These examples use the GFM additions. In MD.edit, try checking the last task or using Tab to move between table cells. Switch dialects and return to GFM to compare the same source.
 
-_italic with **bold** inside_
+- [x] Draft the guide.
+  - [x] Check the examples.
+  - [ ] Review the image captions.
+- [ ] Publish the guide.
 
-~~strike with **bold** inside~~
+1. [x] Read the draft.
+2. [ ] Approve the release.
 
-**bold with `inline code` inside**
+| Change                           | Review state | Pages |
+| :------------------------------- | :----------: | ----: |
+| ~~First draft~~ **Revised copy** |   Approved   |    12 |
+| Separate A \| B                  |  In review   |     3 |
+| The expression `a \| b`          |   Pending    |     1 |
 
-Normal **bold**, _italic_, ~~strike~~, and `code` in the same sentence.
+Bare addresses become links in GFM: https://example.com/guide, www.example.com and editor@example.com. In (https://example.com/guide_(draft)), the parentheses belonging to the address stay in the link.
 
-foo_bar_baz should keep the underscores inside the word.
+## Code blocks
 
-snake_case_value should remain readable.
-
-_unambiguous emphasis_
-
-\*\*unclosed bold
-
-\*unclosed italic
-
-~~unclosed strike
-
----
-
-## 4. Inline Code
-
-`const value = true;`
-
-`<strong>This should be code, not HTML.</strong>`
-
-`**This should not become bold.**`
-
-``code containing ` one backtick``
-
-`code containing `` two backticks`
-
-`https://example.com should not become a link inside code`
-
-`[not a link](https://example.com)`
-
-`<!-- not a comment inside inline code -->`
-
----
-
-## 5. Fenced Code
+Try **Show language** on the JavaScript fence, then compare the unlabeled block below. In MD.edit's Clean mode, focus the JavaScript block and change its language.
 
 ```javascript
-const hello = "world";
-const markdown = "**not bold inside code**";
-console.log(hello, markdown);
+const labels = ["draft", "review"];
+console.log(labels.join(" → "));
 ```
 
-```json
-{
-  "string": "Hello, world!",
-  "boolean": true,
-  "number": 123.456,
-  "null": null
-}
+```
+**Unformatted text**
+<!-- A comment inside a fence stays visible. -->
 ```
 
-```css
-.byMDdocument {
-  display: block;
-}
-```
+Four leading spaces make an indented code block:
 
-```text
-<!-- This comment-looking text must stay inside the code block. -->
-[//]: # (THIS MUST ALSO STAY VISIBLE INSIDE CODE)
-# Not a heading
-**Not bold**
-https://example.com
-```
+    if (ready) {
+        publish();
+    }
+
+A leading tab works too:
+
+    publish("tab-indented");
+
+A four-backtick fence can display a three-backtick example intact:
 
 ````markdown
-A fence can contain a shorter fence:
-
-```javascript
-console.log("nested-looking fence");
+```js
+console.log("shorter fence");
 ```
 ````
 
----
-
-## 6. Escapes
-
-\*not italic\*
-
-\*\*not bold\*\*
-
-\# not a heading
-
-\- not a list item
-
-\+ not a list item
-
-\> not a blockquote
-
-\[not a link\]\(https://example.com\)
-
-\`not inline code\`
-
-Escaped pipe: \|
-
-Escaped backslash: \\
-
-Escaped punctuation: \! \# \( \) \[ \] \{ \} \_ \* \~ \>
-
----
-
-## 7. HTML-Looking Text
-
-<strong>This must remain literal text, not become bold HTML.</strong>
-
-<div class="test">This must remain literal text.</div>
-
-<script>alert("This must never execute.");</script>
-
-<style>body { display: none; }</style>
-
-Custom-looking tag: <md-view>
-
-Less than and greater than: 1 < 2 and 3 > 2.
-
-Entities: &amp; &lt; &gt; &quot; &apos;
-
-Numeric entities: &#169; &#9731; &#x1F98B;
-
----
-
-## 8. Hidden Comments
-
-Visible before inline comment. <!-- THIS MUST BE HIDDEN --> Visible after inline comment.
-
-<!--
-THIS ENTIRE BLOCK MUST BE HIDDEN.
-
-## Hidden Heading
-
-- Hidden item 1
-- Hidden item 2
-
-**Hidden bold text**
-
-https://example.com/hidden
--->
-
-Visible after the hidden block.
-
-[//]: # "THIS ENTIRE MARKER MUST BE HIDDEN"
-[//]: # "OPTIONAL:EXAMPLE BEGIN"
-
-The text between marker lines remains visible because the markers themselves are document-control comments, not section-removal instructions.
-
-[//]: # "OPTIONAL:EXAMPLE END"
-[//]: # "OPTIONAL:DISABLED BEGIN"
-
-<!--
-### Disabled Section
-
-This entire optional section must stay hidden.
-
-- Hidden list item
-- Another hidden list item
--->
-
-[//]: # "OPTIONAL:DISABLED END"
-
-Visible after the disabled optional section.
-
----
-
-## 9. Links
-
-[Normal HTTPS link](https://example.com)
-
-[HTTP link](http://example.com)
-
-[Link with path](https://example.com/path/to/page)
-
-[Link with query](https://example.com/search?q=hello&lang=en)
-
-[Link with fragment](https://example.com/page#section)
-
-[Link with encoded path](https://example.com/a%20folder/file.md)
-
-[Relative link](/docs/readme)
-
-[Relative child link](docs/readme.md)
-
-[Anchor link](#links)
-
-[Email link](mailto:test@example.com)
-
-[Telephone link](tel:+1234567890)
-
-[FTP link](ftp://example.com/file.txt)
-
-[Link with title](https://example.com "Example website")
-
-[Parentheses in URL](<https://example.com/wiki/Test_(example)>)
-
-[**Bold link label**](https://example.com)
-
-[_Italic link label_](https://example.com)
-
-[`Code link label`](https://example.com)
-
-Unsafe link should not become clickable: [javascript](<javascript:alert(1)>)
-
-Unsafe data link should not become clickable: [data](data:text/html,test)
-
-Broken link syntax: [broken](
-
-Broken label: [broken
-
----
-
-## 10. Autolinks
-
-<https://example.com>
-
-<http://example.com/path>
-
-<ftp://example.com/file.txt>
-
-<test@example.com>
-
-Not an autolink: <example.com>
-
-Not HTML: <strong>
-
----
-
-## 11. Bare URLs and Emails
-
-https://example.com
-
-http://example.com
-
-Visit https://example.com for more information.
-
-URL followed by punctuation: https://example.com.
-
-URL followed by comma: https://example.com,
-
-URL with query: https://example.com/search?q=hello&lang=en
-
-URL with fragment: https://example.com/page#section
-
-URL with balanced parentheses: https://example.com/wiki/Test_(example)
-
-Email: test@example.com
-
-Email inside sentence: Contact test@example.com for information.
-
-Not an email: @example.com
-
-Not an email: test@
-
----
-
-## 12. Images
-
-![Example image](https://raw.githubusercontent.com/byuwur/md.view/main/test.png)
-
-![Example image with title](https://raw.githubusercontent.com/byuwur/md.view/main/test.png "Example image")
-
-![Alt with **Markdown-looking** text](https://raw.githubusercontent.com/byuwur/md.view/main/test.png)
-
-![Relative image](test.png)
-
-Unsafe image should remain text: ![Unsafe image](<javascript:alert(1)>)
-
-Unsafe data image should remain text: ![Data image](data:image/png;base64,AAAA)
-
-Broken image: ![broken](
-
----
-
-## 13. Unordered Lists
-
-- One
-- Two
-- Three
-
-* Asterisk one
-* Asterisk two
-* Asterisk three
-
-- Plus one
-- Plus two
-- Plus three
-
-* **Bold item**
-* _Italic item_
-* `Code item`
-* [Linked item](https://example.com)
-* ~~Struck item~~
-
-Paragraph after unordered lists.
-
----
-
-## 14. Ordered Lists
-
-1. One
-2. Two
-3. Three
-
-4. Starts at five
-5. Six
-6. Seven
-
-1) Parenthesis marker one
-2) Parenthesis marker two
-3) Parenthesis marker three
-
-Paragraph after ordered lists.
-
----
-
-## 15. Nested Lists
-
-- Level 1 A
-  - Level 2 A
-    - Level 3 A
-    - Level 3 B
-  - Level 2 B
-- Level 1 B
-
-1. Ordered level 1
-   1. Ordered level 2
-      1. Ordered level 3
-      2. Ordered level 3
-   2. Ordered level 2
-2. Ordered level 1
-
-- Unordered parent
-  1. Ordered child one
-  2. Ordered child two
-- Another unordered parent
-  - Nested unordered
-    1. Nested ordered
-    2. Nested ordered
-
-Paragraph after nested lists.
-
----
-
-## 16. Multiline List Items
-
-- This is a list item whose content continues on another line.
-
-- This item contains multiple lines that should remain associated with the same list item.
-
-- This item has a nested paragraph-like continuation.
-
-  More indented content belongs to the item.
-
-- Final item.
-
-Paragraph after multiline list items.
-
----
-
-## 17. Task Lists
-
-- [x] Completed task
-- [x] Completed task using uppercase X
-- [ ] Incomplete task
-- [x] **Completed bold task**
-- [ ] Task with [a link](https://example.com)
-- [ ] Task with `inline code`
-
-- [x] Parent task
-  - [x] Nested completed task
-  - [ ] Nested incomplete task
-    - [x] Deep task
-
-Paragraph after task lists.
-
----
-
-## 18. Blockquotes
-
-> Simple blockquote.
-
-> **Bold** inside a blockquote.
+> A fence inside a quote keeps its contents literal:
 >
-> _Italic_ inside a blockquote.
->
-> `Code` inside a blockquote.
+> ```html
+> <!-- This comment is part of the sample code. -->
+> <kbd>Enter</kbd>
+> ```
 
-> ## Heading inside blockquote
->
-> - Item one
-> - Item two
->
-> 1. Ordered one
-> 2. Ordered two
+## Links and images
 
-> Level one
->
-> > Level two
-> >
-> > > Level three
+[MD.view](https://github.com/byuwur/md.view "Viewer repository") is an inline link. [Open the editor repository][editor], [CommonMark][] and [GFM spec] use full, collapsed and shortcut references. Their definitions are at the end of the source.
 
-> A blockquote containing a task list:
->
-> - [x] Done
-> - [ ] Not done
+Angle autolinks work in either dialect: <https://example.com> and <editor@example.com>. A [local heading](#readme-html) jumps within the document. A [relative README](./README.md) resolves against the source URL when the library fetches the file.
 
-Paragraph after blockquotes.
+Other supported link destinations include [email](mailto:editor@example.com), [phone](tel:+12025550123), [chat](xmpp:editor@example.com), [FTP](ftp://example.com/guide.txt) and [FTPS](ftps://example.com/guide.txt).
 
----
+![Branch diagram at the small preset](https://raw.githubusercontent.com/byuwur/md.view/main/test.png "Small · 160 px")<!-- bymd:size=small -->
 
-## 19. Horizontal Rules
+In MD.edit, select the image to try another size. In Source, the size is a `bymd:size` comment immediately after the image. Choosing **Default** removes the comment.
 
-Three dashes:
+<details>
+<summary>Compare the other image sizes</summary>
 
----
+Default sizing, using a reference image that also links to the viewer repository:
 
-Three asterisks:
+[![Branch diagram at the default size][diagram]](https://github.com/byuwur/md.view)
 
----
+Original uses the image's natural width:
 
-Three underscores:
+![Original branch diagram](https://raw.githubusercontent.com/byuwur/md.view/main/test.png)<!-- bymd:size=original -->
 
----
+The remaining presets are XS (96 px), Regular (320 px), Large (480 px) and XL (720 px). Each shrinks to fit the document.
 
-Spaced dashes:
+![XS branch diagram](https://raw.githubusercontent.com/byuwur/md.view/main/test.png)<!-- bymd:size=xs -->
 
----
+![Regular branch diagram](https://raw.githubusercontent.com/byuwur/md.view/main/test.png)<!-- bymd:size=regular -->
 
-Spaced asterisks:
+![Large branch diagram](https://raw.githubusercontent.com/byuwur/md.view/main/test.png)<!-- bymd:size=large -->
 
----
+![XL branch diagram](https://raw.githubusercontent.com/byuwur/md.view/main/test.png)<!-- bymd:size=xl -->
 
-Spaced underscores:
+</details>
 
----
+## README HTML
 
----
+<details open>
+<summary><img src="https://raw.githubusercontent.com/byuwur/md.view/main/test.png" alt="" title="Branch diagram" width="20" height="20"> **Installation**</summary>
 
-## 20. Tables
+This disclosure starts open. Its summary has an icon and a bold label. The body accepts ordinary Markdown and nested disclosures.
 
-| Name    | Type    | Value |
-| ------- | ------- | ----- |
-| String  | text    | Hello |
-| Number  | numeric | 123   |
-| Boolean | logical | true  |
+<details>
+<summary>Vanilla JavaScript example</summary>
 
-| Left | Center | Right |
-| :--- | :----: | ----: |
-| A    |   B    |     C |
-| D    |   E    |     F |
-
-| Markdown                    | Result   |
-| --------------------------- | -------- |
-| **Bold**                    | strong   |
-| _Italic_                    | emphasis |
-| `Code`                      | code     |
-| ~~Strike~~                  | deleted  |
-| [Link](https://example.com) | anchor   |
-
-| Escaping     |
-| ------------ | ---- |
-| foo \| bar   |
-| `foo         | bar` |
-| backslash \\ |
-
-Paragraph after tables.
-
----
-
-## 21. Unicode
-
-Accented: áéíóú ñ ü ç
-
-Spanish: ¡Hola! ¿Cómo estás?
-
-Emoji: 😀 😎 ❤️ 🦋 🚀
-
-Symbols: © ® ™ € £ ¥ § ± × ÷
-
-Greek: α β γ δ Ω
-
-Cyrillic: Привет мир
-
-Japanese: こんにちは世界
-
-Chinese: 你好世界
-
-Arabic: مرحبا بالعالم
-
-Korean: 안녕하세요 세계
-
-Mixed: Hello 世界 🌎 - café - Привет - مرحبا
-
-Combining characters: é á ö
-
----
-
-## 22. Whitespace and Empty Content
-
-Paragraph before several blank lines.
-
-Paragraph after several blank lines.
-
-    Four leading spaces are intentionally not treated as an indented code block by MD.view.
-
-    A tab starts this line.
-
-Text with multiple internal spaces.
-
-Trailing spaces at the end of this line should not create extra visible content.
-
----
-
-## 23. Special Characters
-
-Brackets: [ ] ( ) { } < >
-
-Markdown markers: \* ** \*** \_ ** \_** ~~ ` `` ```
-
-Punctuation: ! @ # $ % ^ & \* ( ) \_ + - = [ ] { } | ; : ' " , . < > / ? \ ` ~
-
-Math-looking text: 1 + 2 = 3, 10 \* 5 = 50, a_b, x^2.
-
-Template-looking text: {{ value }} ${value} <% value %>
-
-JSON-looking text: {"nested":true,"value":123}
-
-CSS-looking text: .class { color: red; }
-
-JS-looking text: const value = () => true;
-
----
-
-## 24. Regression: List Termination
-
-- List item A
-- List item B
-- List item C
-
-### This heading must NOT be inside the final list item
-
-This paragraph must NOT be inside the final list item.
-
-- New list A
-- New list B
-
-Another paragraph outside the list.
-
-1. Ordered A
-2. Ordered B
-
-### Another heading outside the ordered list
-
-Another paragraph outside the ordered list.
-
----
-
-## 25. Regression: Comments Around Blocks
-
-<!-- hidden before heading -->
-
-### Visible Heading
-
-<!-- hidden before paragraph -->
-
-Visible paragraph.
-
-<!-- hidden before list -->
-
-- Visible item one
-- Visible item two
-<!-- hidden after list -->
-
-<!--
-- Completely hidden list one
-- Completely hidden list two
--->
-
-Visible paragraph after hidden list.
-
----
-
-## 26. Regression: Markdown Inside Code
-
-Inline: `**bold** *italic* ~~strike~~ [link](https://example.com)`
-
-```markdown
-# Heading
-
-## Heading 2
-
-**bold** _italic_ ~~strike~~
-
-- list
-- list
-
-[link](https://example.com)
-
-<!-- comment -->
-
-[//]: # "hidden marker looking text"
+```js
+byMDviewer(document.getElementById("guide"), "# Hello");
 ```
 
----
+</details>
 
-Nested fences must preserve HTML comments and hidden markers as literal code:
+</details>
 
-> ```html
-> <!-- literal comment in a blockquote -->
-> [//]: # "literal marker in code"
-> ```
+Press <kbd>Ctrl</kbd> + <kbd>S</kbd> to save. Write H<sub>2</sub>O or x<sup>2</sup>. A revision can <del>remove a word</del>, <ins>insert its replacement</ins> or <mark>highlight a question</mark>.
+
+Compare <b>bold</b> with <strong>strong importance</strong>, <i>italics</i> with <em>emphasis</em>, and <s>outdated text</s> with <code>literal code</code>.<br>This line starts after an HTML break.
+
+<p align="center">Centered caption with a <a href="https://github.com/byuwur/md.edit" title="Editor repository">link to MD.edit</a>.</p>
+
+<div align="right">Right-aligned credit</div>
+
+<blockquote><p>A quotation written entirely in HTML.</p></blockquote>
+
+<table>
+<thead><tr><th align="left">Format</th><th align="right">Pages</th></tr></thead>
+<tbody><tr><td align="left">Print edition</td><td align="right">12</td></tr></tbody>
+</table>
+
+<pre language="text">Column A    Column B
+First       Second</pre>
+
+## Literal and hidden text
+
+A custom element such as <sample-card>Draft</sample-card> appears as text. Compare it with the rendered keyboard shortcut above and the literal code `<kbd>Ctrl</kbd>`.
+
+Visible before <!-- sampler-inline-note --> and after the comment.
+
+<!--
+sampler-block-note
+## This heading belongs only to the source.
+-->
+
+[//]: # "OPTIONAL:SAMPLER BEGIN"
+
+This paragraph stays visible between the hidden document markers.
+
+[//]: # "OPTIONAL:SAMPLER END"
+
+A missing [reference][undefined-label] stays readable.
+
+## Regression cases
+
+Use the expected result under each heading to check where a block ends, what stays literal, and which characters belong to a link. Inspect the same passage in Source if something looks wrong.
+
+### Lists stop before the next block
+
+- Unordered item A
+- Unordered item B
+
+#### Outside the unordered list
+
+This heading and paragraph should start at the document margin.
+
+1. Ordered item A
+2. Ordered item B
+
+#### Outside the ordered list
+
+This heading and paragraph should also start at the document margin. Three lines below use different bullet markers and should produce three separate lists.
+
+- Dash item
+
+* Asterisk item
+
+- Plus item
+
+### Comments around blocks
+
+<!-- benchmark-note: this note before the heading is source-only -->
+
+#### Visible after a comment
+
+Before <!-- benchmark-note: hidden inline --> and after belong to the same paragraph.
+
+- First visible item
+- Second visible item
+
+<!--
+### Hidden benchmark heading
+- Hidden benchmark item
+-->
+
+[//]: # "OPTIONAL:COMMENT CHECK BEGIN"
+
+- Third visible item
+
+[//]: # "OPTIONAL:COMMENT CHECK END"
+
+Expect one visible heading and three visible items in this case. The two document markers hide only their own lines.
+
+### Literal Markdown in nested fences
+
+Inside the quote and list below, the comment delimiters, marker, headings and task syntax are part of the code. The paragraph after the list should render as ordinary prose.
+
+> > ```html
+> > <!-- quoted sample comment -->
+> > [//]: # "MARKER INSIDE QUOTED CODE"
+> > ```
 
 - Parent
   - Child
 
-    ```html
-    <!-- literal comment in a deep list -->
+    ```markdown
+    # A source heading
+
+    - [ ] A source task
+    <!-- nested list sample -->
     ```
 
-> > ```html
-> > <!--
-> > literal multiline comment
-> > -->
-> > ```
+Outside both fences, **this phrase is bold**.
 
-Comments outside code must stay hidden:
+### Pipes and table boundaries
 
-> Visible <!-- hidden comment --> text.
+A pipe in prose (red | blue) and one in inline code (`x | y`) should stay on this line.
+
+| Expression    |       Display |
+| :------------ | ------------: |
+| tea \| coffee |      One cell |
+| `x \| y`      | One code span |
+
+The two-column table should have two body rows. The next three lines deliberately have three separator cells for two headers. In GFM they should stay text.
+
+| Left | Right |
+| ---- | ----- |
+| one  | two   |
+
+This paragraph is outside both examples.
+
+### URL punctuation
+
+In GFM, inspect where each bare link ends. The period, comma and closing bracket in the prose stay outside the link. The balanced parentheses and the fragment in the final address belong to it.
+
+- End of sentence: https://example.com/period.
+- Two entries: https://example.com/first, https://example.com/second.
+- In brackets: [https://example.com/brackets]
+- Parenthesized by the author: (https://example.com/wiki/Notes_(draft)#review).
+
+Escaped punctuation should stay visible: \#heading, \-item, \>quote, \_word\_, \[label\], and a backslash \\.
+
+### Nested formatting and Unicode
+
+**Bold with _emphasis and `inline code`_ inside** ends here. In GFM, ~~a change with **a bold word** inside~~ ends here too. [**Follow the _editor_ link**][editor] uses the forward reference defined at the end.
+
+> A quoted list can mix scripts, a link and emphasis:
 >
-> [//]: # "hidden marker outside code"
+> - **Español** · Ελληνικά · 日本語
+> - [한국어][editor] · Привет · العربية · 🦋
+
+Compare composed `é` with decomposed `é`. Both should survive switching editor modes, including the combining accent. A combining accent and a right-to-left word also appear in ordinary prose: café · مرحبًا.
+
+### Whitespace and dividers
+
+The indented block has an internal tab between the words and a blank line before the last word. Copy the block to check the whitespace.
+
+    left	right
+
+    last
+
+The following three thematic breaks use asterisks, underscores and spaced dashes. Each should render as a divider.
 
 ---
 
-## 27. Regression: Pipes
-
-Normal text containing a | pipe should remain normal.
-
-Escaped pipe: \|
-
-Inline code pipe: `a | b`
-
-| Column A        | Column B |
-| --------------- | -------- | --- |
-| escaped \| pipe | code `a  | b`  |
-| one             | two      |
+---
 
 ---
 
-## 28. Regression: URL Punctuation
+The dividers end above this paragraph.
 
-https://example.com.
+### Incomplete and disallowed input
 
-https://example.com,
+Each of the following paragraphs has unfinished syntax. The visible words should survive, and the next heading should still render at document level.
 
-https://example.com!
+\*\*Unclosed strong
 
-https://example.com?
+\_Unclosed emphasis
 
-https://example.com;
+`unclosed code span
 
-https://example.com:
+[unfinished label
 
-(https://example.com)
+[unfinished link](
 
-[https://example.com]
+![unfinished image](
 
-Balanced: https://example.com/foo_(bar)
+<sample-element>custom element text</sample-element>
 
----
+The next label and alt text use a disallowed destination. Inspect the preview: there should be no active link or loaded image for either one.
 
-## 29. Regression: Nested Formatting
+[Unavailable download](data:text/plain,draft) · ![Unavailable thumbnail](data:text/plain,draft)
 
-**bold _italic_ bold**
+### Mixed block boundaries
 
-_italic **bold** italic_
-
-~~strike **bold** strike~~
-
-**bold ~~strike~~ bold**
-
-[**bold _italic_ link**](https://example.com)
-
-> **Blockquote bold with _nested italic_.**
+> **Release note** with [a link][editor] and `code`.
 >
-> - **List item with [link](https://example.com) and `code`.**
-
----
-
-## 30. Malformed Markdown
-
-These cases should remain stable and must not throw exceptions.
-
-\*\*
-
-- ***
-
-~~
-
-`
-
-``
-
-[
-
-[]
-
-[link]
-
-[link](
-
-[link]()
-
-![image]
-
-![image](
-
-<
-
+> - [x] Draft reviewed
+> - [ ] Translation pending
 >
+> | Edition | State |
+> | :------ | ----: |
+> | **Web** | Ready |
 
----
+1. First item after the quote.
+   - Nested item with a [local link](#ordering-check).
+2. Final item before the ordering check.
 
-## 31. Ordering / Volume Test
+The table and tasks belong inside the quote in GFM. The numbered list and this paragraph belong outside it.
 
-The following sequence is intentionally repetitive. Every item from `000` through `099` should appear once, in order, with no missing or duplicated values.
+## Ordering check
+
+<details>
+<summary>Expand the 100-item ordering check</summary>
+
+Each value from `000` through `099` should appear once in the list, in order.
 
 - `000`
 - `001`
@@ -950,40 +512,15 @@ The following sequence is intentionally repetitive. Every item from `000` throug
 - `098`
 - `099`
 
----
+</details>
 
-## 32. Mixed Stress Test
+## End marker
 
-> ### Nested document sample
->
-> This combines **bold**, _italic_, ~~strike~~, `code`, and a [safe link](https://example.com).
->
-> - [x] Completed
-> - [ ] Pending
->   - Nested item with **formatting**
->   - Nested item with https://example.com
->
-> | Feature          |  Status |
-> | :--------------- | ------: |
-> | **Markdown**     | Working |
-> | `DOM`            |    Safe |
-> | ~~Dependencies~~ |    None |
+This heading and paragraph should sit outside every list, quote, table, fence and disclosure. [Back to the index](#index).
 
-1. First ordered item with **bold**.
-2. Second ordered item with `code`.
-3. Third ordered item with a [link](https://example.com).
-   - Nested unordered item.
-   - Another nested item.
-4. Fourth ordered item.
+**End of the shared Markdown benchmark.**
 
-Final paragraph with Unicode 🦋, an email test@example.com, a URL https://example.com/path?q=md.view#benchmark, and escaped Markdown \*literal asterisks\*.
-
----
-
-## 33. End Marker
-
-**END OF MD.view TEST**
-
-If this line renders, the complete document reached the end without being swallowed by a comment, code fence, list, blockquote, table, or malformed inline construct.
-
-[//]: # "OPTIONAL:TEST END"
+[editor]: https://github.com/byuwur/md.edit "Editor repository"
+[CommonMark]: https://commonmark.org/
+[GFM spec]: https://github.github.com/gfm/
+[diagram]: https://raw.githubusercontent.com/byuwur/md.view/main/test.png "Branch diagram"
