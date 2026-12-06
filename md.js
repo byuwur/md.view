@@ -904,18 +904,19 @@
           }
         }
       }
-      if (withLinks && options.dialect !== "commonmark") {
-        const rest = text.slice(i),
-          url = rest.match(/^(?:https?:\/\/|www\.(?=[\w.-]+\.[\w-]+))[^\s<>"']+/i);
-        const previous = i > 0 ? text[i - 1] : "";
-        // Check the character before the address as well as the domain end to avoid autolinking a suffix of a longer token.
-        const email = /[\w.%+-]/.test(previous) ? null : rest.match(/^(?:(?:mailto|xmpp):)?[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z0-9]+(?![\w-])/i);
+      if (withLinks && options.dialect !== "commonmark" && options.withAutolinks !== false) {
+        const previous = text[i - 1];
+        const boundary = !previous || /[\s*_~(]/.test(previous);
+        const rest = text.slice(i);
+        // A bare URL must start at a GFM delimiter. The final two domain labels cannot contain underscores.
+        const url = boundary && /^(?:https?:\/\/|www\.)(?:[\w-]+\.)*[a-z\d-]+\.[a-z\d-]+(?![\w.-]*[\w-])[^\s<]*/i.exec(rest);
+        const email = boundary && /^(?:(?:mailto|xmpp):)?[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z0-9]+(?![\w-])/i.exec(rest);
         const address = email?.[0];
         const resource = /^xmpp:/i.test(address || "") ? /^\/[a-z\d@._-]+/i.exec(rest.slice(address.length))?.[0] || "" : "";
         // Inside an open label, stop the bare URL before the bracket that starts an inline destination or reference.
         const raw = url && (brackets.length ? url[0].split(/\](?=\(|\[)/, 1)[0] : url[0]);
         const value = raw ? trimBareUrl(raw.replace(/&[a-z\d]+;$/i, "")) : address && address + resource;
-        if (value && (email || isSafeUrl(value))) {
+        if (value) {
           // Autolink labels keep their literal spelling.
           literal(i);
           tokens.push({
