@@ -97,15 +97,15 @@
   <body>
     <main>
       <h1>Markdown compatibility</h1>
-      <p>MD.view against the published CommonMark examples and GitHub Flavored Markdown extensions.</p>
-      <p>Checks compare browser DOM, ignoring viewer decoration and formatting newlines between blocks. Code whitespace and inline spacing count. HTML that the viewer treats as text can fail a comparison.</p>
+      <p>MD.view against the published CommonMark and GitHub Flavored Markdown examples.</p>
+      <p>Checks compare serialized HTML with each published example. GFM extensions are enabled in the extension sections. The live preview uses the viewer’s README HTML and URL rules.</p>
       <nav aria-label="Test controls">
         <button id="run" type="button">Run again</button>
         <label
           >Suite
           <select id="suite">
             <option value="commonmark">CommonMark 0.31.2</option>
-            <option value="gfm">GFM extensions (0.29-gfm)</option>
+            <option value="gfm">GitHub Flavored Markdown 0.29-gfm</option>
           </select></label
         >
         <label
@@ -130,69 +130,16 @@
       const run = document.querySelector("#run");
 
       // ===== HTML COMPARISON =====
-      /** Serialize inert HTML consistently, keeping semantic attributes and whitespace inside blocks. */
-      function comparable(template, viewer) {
-        const root = template.content;
-        const blocks = "p,pre,blockquote,ul,ol,li,hr,h1,h2,h3,h4,h5,h6,div,section,table,details,thead,tbody,tr,th,td";
-        if (viewer) {
-          for (const content of root.querySelectorAll(".byMDtaskContent")) content.replaceWith(...content.childNodes);
-        }
-        for (const parent of [root, ...root.querySelectorAll("*")]) {
-          if (parent.nodeType === Node.ELEMENT_NODE) {
-            if (viewer) {
-              if (parent.matches("input.byMDtaskCheckbox")) parent.removeAttribute("aria-label");
-              if (parent.matches("th,td")) {
-                const align = [...parent.classList].find((name) => name.startsWith("byMDalign-"));
-                if (align) parent.setAttribute("align", align.slice(10));
-              }
-              if (parent.matches(".byMDheading")) parent.removeAttribute("id");
-              if (parent.matches("pre.byMDshowLanguage")) {
-                parent.removeAttribute("role");
-                parent.removeAttribute("aria-label");
-              }
-              if (parent.matches("img.byMDimage")) parent.removeAttribute("loading");
-              if (parent.matches("pre > code[data-language]")) parent.removeAttribute("data-language");
-              for (const name of [...parent.classList]) {
-                if (name.startsWith("byMD")) parent.classList.remove(name);
-              }
-              if (parent.className === "") parent.removeAttribute("class");
-            }
-            // Attribute order has no meaning in HTML.
-            for (const name of parent.getAttributeNames().sort()) {
-              const value = parent.getAttribute(name);
-              parent.removeAttribute(name);
-              parent.setAttribute(name, value);
-            }
-            if (parent.closest("pre,code,textarea,script,style")) continue;
-          }
-          for (const child of [...parent.childNodes]) {
-            if (child.nodeType !== Node.TEXT_NODE) continue;
-            if (parent.nodeType === Node.ELEMENT_NODE && parent.matches("ul,ol,li,blockquote,table,thead,tbody,tr")) {
-              // Drop one formatting newline next to a block boundary. Whitespace between inline nodes participates in the comparison.
-              if (child.nextSibling?.matches?.(blocks) || !child.nextSibling) child.data = child.data.replace(/\n$/, "");
-              if (child.previousSibling?.matches?.(blocks) || !child.previousSibling) child.data = child.data.replace(/^\n/, "");
-            }
-            if (!/^\n+$/.test(child.data)) continue;
-            if (child.previousSibling?.matches?.(blocks) || child.nextSibling?.matches?.(blocks)) child.remove();
-          }
-        }
-        return template.innerHTML;
-      }
-
       /** Render the supplied Markdown as text even when a whole example looks like a URL. */
       function renderExample(host, markdown, dialect, headingIdPrefix = "") {
         byMDviewer(host, markdown, { dialect, headingIdPrefix, sourceType: "text", toolbar: false, codeHighlighting: false, animations: false, linkTarget: false });
       }
 
       function check(example, dialect = suite.value) {
-        const host = document.createElement("div");
-        renderExample(host, example.markdown, dialect);
-        const actual = document.createElement("template");
-        actual.content.append(...host.querySelector(".byMDcontent").childNodes);
-        const expected = document.createElement("template");
-        expected.innerHTML = example.html;
-        const html = comparable(actual, true);
-        return { html, passed: html === comparable(expected, false) };
+        // GitHub's base examples illustrate core syntax. Its five extension sections enable GFM features.
+        const extensions = example.section.endsWith("(extension)");
+        const html = byMDviewer.toHTML(example.markdown, { dialect, extensions });
+        return { html, passed: html === example.html };
       }
 
       // ===== TEST RESULTS =====
@@ -217,7 +164,7 @@
           for (const [label, value] of [
             ["Raw Markdown", example.markdown],
             ["Expected HTML", example.html],
-            ["MD.view HTML", html],
+            ["Parser HTML", html],
             ["MD.view Render", preview]
           ]) {
             const cell = document.createElement("figure");
@@ -251,16 +198,23 @@
         for (const row of results.children) row.hidden = !!section.value && row.dataset.section !== section.value;
       }
 
-      /** Read the examples in the five extension sections of GitHub's published specification. */
-      function gfmExamples(html) {
+      // Browsers restrict file:// fetches to sibling JSON. Directly opened copies use the published corpora.
+      async function loadExamples(gfm) {
+        const online = location.protocol === "file:";
+        const url = online ? (gfm ? github : commonMark + "spec.json") : gfm ? "./gfm-0.29.json" : "./commonmark-0.31.2.json";
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status} loading the specification.`);
+        if (!online || !gfm) return response.json();
         const template = document.createElement("template");
-        template.innerHTML = html;
-        let section = "";
+        template.innerHTML = await response.text();
         const examples = [];
-        for (const element of template.content.querySelectorAll("h2,.example")) {
-          if (element.matches("h2")) section = element.textContent.trim().replace(/^[\d.\s]+/, "");
-          else if (section.endsWith("(extension)")) {
-            examples.push({ example: Number(element.id.slice(8)), section, markdown: element.querySelector(".language-markdown").textContent, html: element.querySelector(".language-html").textContent });
+        let section = "";
+        for (const item of template.content.querySelectorAll("h1,h2,.example")) {
+          if (!item.matches(".example")) section = item.textContent.trim().replace(/^[\d.\s]+/, "");
+          else {
+            // The published page prints visible arrows in place of literal tabs.
+            const read = (selector) => item.querySelector(selector).textContent.replaceAll("→", "\t");
+            examples.push({ example: Number(item.id.slice(8)), section, markdown: read(".language-markdown"), html: read(".language-html") });
           }
         }
         return examples;
@@ -275,9 +229,7 @@
         try {
           if (typeof byMDviewer !== "function") throw new Error("Could not load ../md.js.");
           const gfm = suite.value === "gfm";
-          const response = await fetch(gfm ? github : commonMark + "spec.json");
-          if (!response.ok) throw new Error(`HTTP ${response.status} loading the specification.`);
-          const examples = gfm ? gfmExamples(await response.text()) : await response.json();
+          const examples = await loadExamples(gfm);
           if (!Array.isArray(examples) || !examples.length) throw new Error("The suite contains no examples.");
           const rows = document.createDocumentFragment();
           const sections = new Set();

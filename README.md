@@ -371,7 +371,7 @@ Controls use monospace by default; override `--by-view-controls-font` to change 
 
 Both modes support ATX and Setext headings, thematic breaks, nested quotes and lists, indented and fenced code, code spans, emphasis, links and images (including reference definitions), escapes, character references, and hard and soft line breaks. A leading tab can start an indented code block. Tabs inside a paragraph stay in the text.
 
-The default adds aligned GFM tables, read-only task checkboxes, strikethrough, and bare URL and email links. Both modes use the viewer’s README HTML and URL rules below. The browser compatibility runner shows remaining differences from the published examples.
+The default adds aligned GFM tables, read-only task checkboxes, strikethrough, and bare URL and email links. Both modes use the viewer’s README HTML and URL rules below. The compatibility runner compares serialized parser output with each published example.
 
 Rendering normalizes CR/LF/CRLF and removes a leading BOM; Shift+Copy retains the original Markdown. Full-document rendering is synchronous and has no document-size limit. Bound large documents in the calling application; the inline parser's limit below does not cap the renderer.
 
@@ -488,7 +488,7 @@ Legacy integrations can use `#byVIEWtheme` or a detected `md.light.css` / `md.da
 
 ## Checks and releases
 
-Open [the Markdown compatibility runner](__tests__/commonmark.html) to test the local `md.js`. Choose the [CommonMark 0.31.2 examples](https://spec.commonmark.org/0.31.2/) or the five [GFM extension sections](https://github.github.com/gfm/). The runner fetches the selected corpus and reports a pass or failure for each example. Filter by section or failure, then expand a row to compare its Markdown, expected HTML, and viewer output. The comparison removes viewer decoration and formatting newlines between blocks. Raw HTML and URL policy differences count as failures. Native README disclosures have separate rendering tests.
+The [compatibility runner](__tests__/commonmark.html) and automated browser tests compare exact serialized HTML against all 652 CommonMark and 677 GFM examples. The GFM core sections use the published core grammar (`extensions: false`), and its extension sections exercise GFM with extensions enabled. Expand an example to see the source, expected HTML, parser output, and the live README viewer. The HTTP playground and automated tests use local fixtures. Opening the HTML file directly fetches the published corpora.
 
 The test fixtures adapt John MacFarlane’s [CommonMark 0.31.2 examples](https://spec.commonmark.org/0.31.2/) and GitHub’s [0.29-gfm examples](https://github.github.com/gfm/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They contain the example number, section, Markdown, and expected HTML, with the GFM page’s visible tab markers restored to tabs.
 

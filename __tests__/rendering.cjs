@@ -340,7 +340,7 @@ test("MD library", { timeout: 30000 }, async (t) => {
     ]);
   });
 
-  await t.test("CommonMark runner compares DOM, counts every case, filters and retries", async () => {
+  await t.test("Compatibility runner compares serialized HTML, counts every case, filters and retries", async () => {
     const runner = await browser.newPage();
     runner.setDefaultTimeout(5000);
     try {
@@ -367,8 +367,8 @@ test("MD library", { timeout: 30000 }, async (t) => {
       await row.locator("summary").click();
       const cells = row.locator(".comparison > figure");
       await cells.last().waitFor();
-      assert.deepEqual(await cells.locator("figcaption").allTextContents(), ["Raw Markdown", "Expected HTML", "MD.view HTML", "MD.view Render"]);
-      assert.deepEqual(await cells.locator(":scope > pre").allTextContents(), ["Text", examples[2].html, "<p>Text</p>"]);
+      assert.deepEqual(await cells.locator("figcaption").allTextContents(), ["Raw Markdown", "Expected HTML", "Parser HTML", "MD.view Render"]);
+      assert.deepEqual(await cells.locator(":scope > pre").allTextContents(), ["Text", examples[2].html, "<p>Text</p>\n"]);
       assert.equal(await cells.last().locator(".byMDcontent p").textContent(), "Text");
       assert.equal(await row.locator("img").count(), 0);
       assert.equal(
@@ -387,7 +387,7 @@ test("MD library", { timeout: 30000 }, async (t) => {
         route.fulfill({
           contentType: "text/html",
           headers: { "Access-Control-Allow-Origin": "*" },
-          body: '<h2>6. Strikethrough (extension)</h2><div class="example" id="example-491"><code class="language-markdown">~~ok~~</code><code class="language-html">&lt;p&gt;&lt;del&gt;ok&lt;/del&gt;&lt;/p&gt;</code></div>'
+          body: '<h2>6. Strikethrough (extension)</h2><div class="example" id="example-491"><code class="language-markdown">~~ok~~</code><code class="language-html">&lt;p&gt;&lt;del&gt;ok&lt;/del&gt;&lt;/p&gt;\n</code></div>'
         })
       );
       await runner.getByRole("combobox", { name: "Suite" }).selectOption("gfm");
