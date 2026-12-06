@@ -294,6 +294,24 @@ test("MD library", { timeout: 30000 }, async (t) => {
     assert.equal(await page.evaluate(() => byMDviewer.parseInline("<img src='./ok.png'>")[0].type), "text");
   });
 
+  await t.test("serializes the published CommonMark and GFM examples before the browser interprets HTML", async () => {
+    for (const [dialect, file, count] of [
+      ["commonmark", "commonmark-0.31.2.json", 652],
+      ["gfm", "gfm-0.29.json", 677]
+    ]) {
+      const cases = JSON.parse(fs.readFileSync(path.join(__dirname, file), "utf8"));
+      assert.deepEqual(
+        cases.map((item) => item.example),
+        Array.from({ length: count }, (_, i) => i + 1)
+      );
+      const failures = await page.evaluate(
+        ({ cases, dialect }) => cases.filter(({ markdown, html, section }) => byMDviewer.toHTML(markdown, { dialect, extensions: section.endsWith("(extension)") }) !== html).map(({ example, section }) => [example, section]),
+        { cases, dialect }
+      );
+      assert.deepEqual(failures, [], dialect);
+    }
+  });
+
   await t.test("keeps standards output inert and preserves the viewer and editor policies", async () => {
     const result = await page.evaluate(() => {
       const source = 'Before <local-widget title="**label**"> after <irc://example.org>';
