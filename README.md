@@ -1,5 +1,12 @@
 # MD.view
 
+<!--
+  File: README.md
+  Desc: Introduces MD.view and documents its usage and setup.
+  Deps: None.
+  Copyright (c) 2026 [Mateus] byUwUr
+-->
+
 Render Markdown into headings, lists, tables, tasks, links, and code blocks.
 
 The parser passes all 652 CommonMark 0.31.2 examples and all 677 GitHub Flavored Markdown 0.29-gfm examples with each section’s extensions. [Run the compatibility benchmark](https://md.byuwur.co/__tests__/commonmark.html).

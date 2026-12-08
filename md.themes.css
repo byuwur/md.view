@@ -1,3 +1,10 @@
+/*
+ * File: md.themes.css
+ * Desc: Defines optional color palettes for md.view.
+ * Deps: None.
+ * Copyright (c) 2026 [Mateus] byUwUr
+ */
+
 /* Optional palettes. Load after md.css; Monokai, GitHub, Solarized, and High Contrast are built in. */
 
 /* A namespaced marker lets detached fragments check availability without a DOM probe. */

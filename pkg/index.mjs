@@ -1,3 +1,10 @@
+/*
+ * File: pkg/index.mjs
+ * Desc: Exports the package entry points for ES module consumers.
+ * Deps: ../md.js.
+ * Copyright (c) 2026 [Mateus] byUwUr
+ */
+
 if (typeof window !== "undefined") await import("../md.js");
 
 export const byMDviewer =
