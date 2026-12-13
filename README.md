@@ -28,11 +28,11 @@ The parser passes 652 CommonMark 0.31.2 and 677 GitHub Flavored Markdown 0.29-gf
 
 ## Quick start
 
-### <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/html5/html5-original.svg" width="18" alt="" /> HTML
+### <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/html5/html5-original.svg" width="18" alt="" /> HTML
 
 ```html
-<link href="https://cdn.jsdelivr.net/gh/byuwur/md.view@latest/md.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/gh/byuwur/md.view@latest/md.min.js" defer></script>
+<link href="https://cdn.jsdelivr.net/npm/@byuwur/md.view@latest/md.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@byuwur/md.view@latest/md.min.js" defer></script>
 
 <div id="byMDrenderer" class="light" data-theme="github"></div>
 <script>
@@ -43,7 +43,7 @@ The parser passes 652 CommonMark 0.31.2 and 677 GitHub Flavored Markdown 0.29-gf
 </script>
 ```
 
-Pin a published tag in place of `@latest` for a fixed version. CODE.view adds highlighting for fenced code. Load it before the viewer when you need highlighted output.
+The CDN loads the latest npm releases. CODE.view adds highlighting for fenced code. Load it before the viewer when you need highlighted output.
 
 ### Offline use and Content Security Policy
 
@@ -56,7 +56,7 @@ Allow the script and style origins in your CSP. Authorize inline initialization 
 Use plain JavaScript, a web component or an adapter for React, Vue, Svelte, Angular or Solid.
 
 ```sh
-npm install @byuwur/md.view
+npm install @byuwur/md.view@latest
 ```
 
 The examples import the base stylesheet. Add `@byuwur/md.view/themes.css` for optional palettes. The package uses modern ES modules with top-level await. Mount it on the client. The browser uses the first loaded copy of this library’s classic global.
@@ -77,7 +77,7 @@ MD.view renders fenced code on its own. Load CODE.view and its stylesheet before
 For code highlighting, install and import `@byuwur/code.view` in the browser before mounting Markdown.
 
 <details>
-<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/javascript/javascript-original.svg" width="18" alt="" /> Vanilla JS</summary>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/javascript/javascript-original.svg" width="18" alt="" /> Vanilla JS</summary>
 
 `src/main.js`
 
@@ -95,7 +95,7 @@ await view.ready;
 </details>
 
 <details>
-<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/react/react-original.svg" width="18" alt="" /> React</summary>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg" width="18" alt="" /> React</summary>
 
 `src/App.jsx`
 
@@ -113,7 +113,7 @@ export default function App() {
 </details>
 
 <details>
-<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/angular/angular-original.svg" width="18" alt="" /> Angular</summary>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/angular/angular-original.svg" width="18" alt="" /> Angular</summary>
 
 `src/main.ts`
 
@@ -139,7 +139,7 @@ bootstrapApplication(App).catch(console.error);
 </details>
 
 <details>
-<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/vuejs/vuejs-original.svg" width="18" alt="" /> Vue</summary>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vuejs/vuejs-original.svg" width="18" alt="" /> Vue</summary>
 
 `src/App.vue`
 
@@ -159,7 +159,7 @@ const value = "# Example";
 </details>
 
 <details>
-<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/svelte/svelte-original.svg" width="18" alt="" /> Svelte</summary>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/svelte/svelte-original.svg" width="18" alt="" /> Svelte</summary>
 
 `src/App.svelte`
 
@@ -194,7 +194,7 @@ export default function App() {
 </details>
 
 <details>
-<summary><img src="https://cdn.jsdelivr.net/gh/preactjs/preact-www@f934b07c6929c03bc72701a9c141afdacfed481e/src/assets/app-icon.png" width="18" alt="" /> Preact</summary>
+<summary><img src="https://cdn.jsdelivr.net/gh/preactjs/preact-www@latest/src/assets/app-icon.png" width="18" alt="" /> Preact</summary>
 
 Use a Preact project with `@preact/preset-vite`, which aliases React to `preact/compat`.
 
@@ -236,7 +236,7 @@ export default function App() {
 </details>
 
 <details>
-<summary><img src="https://cdn.jsdelivr.net/gh/nuxt/nuxt.com@1f83e35d457732b156cc3be1a6f0c726c1496220/public/icon.png" width="18" alt="" /> Nuxt</summary>
+<summary><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nuxtjs/nuxtjs-original.svg" width="18" alt="" /> Nuxt</summary>
 
 `app/app.vue`
 
@@ -256,7 +256,7 @@ const value = "# Example";
 </details>
 
 <details>
-<summary><img src="https://cdn.jsdelivr.net/gh/sveltejs/svelte.dev@7fb7bc77f670eab419ca992eccc2b8d7b01138f6/apps/svelte.dev/static/favicon.png" width="18" alt="" /> SvelteKit</summary>
+<summary><img src="https://cdn.jsdelivr.net/gh/sveltejs/svelte.dev@latest/apps/svelte.dev/static/favicon.png" width="18" alt="" /> SvelteKit</summary>
 
 `src/routes/+page.svelte`
 
@@ -294,7 +294,7 @@ import "@byuwur/md.view/style.css";
 </details>
 
 <details>
-<summary><img src="https://cdn.jsdelivr.net/gh/webcomponents/webcomponents-icons@9e5e637a1951c1e27dd06ca7076fb28ced4e8f77/logo/logo_48x48.png" width="18" alt="" /> Web Components</summary>
+<summary><img src="https://cdn.jsdelivr.net/gh/webcomponents/webcomponents-icons@latest/logo/logo_48x48.png" width="18" alt="" /> Web Components</summary>
 
 The native HTML tag is `<by-md-view>`. `defineElement()` registers it and returns its constructor.
 
@@ -416,8 +416,8 @@ The image remains standard Markdown. Other engines supporting HTML comments rend
 For syntax highlighting, load [CODE.view](https://github.com/byuwur/code.view)'s CSS and JavaScript before rendering Markdown:
 
 ```html
-<link href="https://cdn.jsdelivr.net/gh/byuwur/code.view@latest/code.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/gh/byuwur/code.view@latest/code.min.js" defer></script>
+<link href="https://cdn.jsdelivr.net/npm/@byuwur/code.view@latest/code.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@byuwur/code.view@latest/code.min.js" defer></script>
 ```
 
 Keep the Markdown files too. For offline use, save all four files beside your HTML and use local paths.
@@ -437,7 +437,7 @@ byMDviewer(document.getElementById("document"), markdown, {
 
 If highlighting or code-block details are enabled but the library is missing, the first fence logs a console warning with the CODE.view landing link, once per render.
 
-The playground pins its CODE dependency to a numbered release; documentation examples follow `@latest`. Use explicit release tags in deployed pages. Exported starters keep the standalone Markdown setup. Add the two code-viewer files to enable highlighting in a starter.
+The quick start sets `codeHighlighting: false` for standalone use. Remove that option after adding both CODE.view files. Exported starters also work standalone.
 
 #### Heading anchors
 
