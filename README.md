@@ -7,9 +7,11 @@
   Copyright (c) 2026 [Mateus] byUwUr
 -->
 
-Render Markdown into headings, lists, tables, tasks, links, and code blocks.
+Render Markdown with GFM tables, task lists and fenced code.
 
-The parser passes all 652 CommonMark 0.31.2 examples and all 677 GitHub Flavored Markdown 0.29-gfm examples with each section’s extensions. [Run the compatibility benchmark](https://md.byuwur.co/__tests__/commonmark.html).
+The parser passes 652 CommonMark 0.31.2 and 677 GitHub Flavored Markdown 0.29-gfm examples. [Run the compatibility benchmark](https://md.byuwur.co/__tests__/commonmark.html).
+
+[Live playground](https://md.byuwur.co/) · [HTML quick start](#quick-start) · [npm and frameworks](#npm-and-frameworks)
 
 ![MD.view preview](prev.jpg)
 
@@ -35,8 +37,8 @@ The parser passes all 652 CommonMark 0.31.2 examples and all 677 GitHub Flavored
 <div id="byMDrenderer" class="light" data-theme="github"></div>
 <script>
   document.addEventListener("DOMContentLoaded", () => {
-    const markdown = "# My project\n\nRender **Markdown** directly in your page.";
-    byMDviewer(document.getElementById("byMDrenderer"), markdown);
+    const markdown = "# Release notes\n\n- [x] Run tests\n\n| Feature | Status |\n| --- | --- |\n| Preview | Ready |\n\n~~~js\nconst ready = true;\n~~~";
+    byMDviewer(document.getElementById("byMDrenderer"), markdown, { codeHighlighting: false });
   });
 </script>
 ```
@@ -312,7 +314,7 @@ document.body.append(element);
 
 ## Try it
 
-[Playground](https://md.byuwur.co/) · [CodePen](https://codepen.io/byuwur/pen/VYPoWMM)
+[Playground](https://md.byuwur.co/)
 
 The library contains no tracking. The [privacy policy](https://byuwur.co/privacy/dotview) and [cookie policy](https://byuwur.co/cookies/dotview) apply only to the hosted landing page and playground.
 

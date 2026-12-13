@@ -12,7 +12,7 @@
     <meta name="referrer" content="origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>MD.view | Markdown, made to be read.</title>
-    <meta name="description" content="Render Markdown with tables, checklists, safe links, code highlighting, and themes. A free, lightweight JavaScript Markdown viewer by BONYUR." />
+    <meta name="description" content="Render Markdown with GFM tables, task lists and fenced code." />
     <meta name="author" content="Andrés Trujillo [Mateus] byUwUr" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#111" />
@@ -25,22 +25,22 @@
     <meta property="og:site_name" content="MD.view" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:title" content="MD.view | Markdown, made to be read." />
-    <meta property="og:description" content="Render Markdown with tables, checklists, safe links, code highlighting, and themes. A free, lightweight JavaScript Markdown viewer by BONYUR." />
+    <meta property="og:description" content="Parser passes 652/652 CommonMark 0.31.2 and 677/677 GFM 0.29-gfm examples." />
     <!-- <meta property="og:url" content="https://byuwur.github.io/md.view/" /> -->
     <meta property="og:url" content="https://md.byuwur.co/" />
     <!-- <meta property="og:image" content="https://byuwur.github.io/md.view/prev.jpg" /> -->
     <meta property="og:image" content="https://md.byuwur.co/prev.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:width" content="1920" />
-    <meta property="og:image:height" content="1080" />
-    <meta property="og:image:alt" content="MD.view by BONYUR: Markdown playground, options, source editor, and live preview." />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MD.view playground with the parser benchmark, Markdown source and rendered README." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:creator" content="@byUwUr" />
     <meta name="twitter:title" content="MD.view | Markdown, made to be read." />
-    <meta name="twitter:description" content="Render Markdown with tables, checklists, safe links, code highlighting, and themes. A free, lightweight JavaScript Markdown viewer by BONYUR." />
+    <meta name="twitter:description" content="Parser passes 652/652 CommonMark 0.31.2 and 677/677 GFM 0.29-gfm examples." />
     <!-- <meta name="twitter:image" content="https://byuwur.github.io/md.view/prev.jpg" /> -->
     <meta name="twitter:image" content="https://md.byuwur.co/prev.jpg" />
-    <meta name="twitter:image:alt" content="MD.view by BONYUR: Markdown playground, options, source editor, and live preview." />
+    <meta name="twitter:image:alt" content="MD.view playground with the parser benchmark, Markdown source and rendered README." />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/byuwur/code.view@v2.7/code.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/byuwur/spa.js@v22/css/shards.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/byuwur/spa.js@v22/css/bootstrap.min.css" />
@@ -98,9 +98,15 @@
 
     <main class="site-width container-fluid">
       <section class="intro" aria-labelledby="site-title">
-        <p class="small font-monospace text-body-secondary mb-2">A small tool by <a class="link-body-emphasis link-offset-2" href="https://byuwur.co" target="_blank" rel="noopener">BONYUR @byUwUr</a></p>
-        <h1 id="site-title" class="mb-2">Markdown, <span>made to be read.</span></h1>
-        <p class="text-body-secondary mb-0">Plain JavaScript. No dependencies. Open source. Free. Forever.</p>
+        <p class="small font-monospace text-body-secondary mb-2">
+          A small tool by
+          <a class="link-body-emphasis link-offset-2" href="https://byuwur.co" target="_blank" rel="noopener">BONYUR @byUwUr</a>
+        </p>
+        <h1 id="site-title" class="mb-2">
+          Markdown,
+          <span>made to be read.</span>
+        </h1>
+        <p class="text-body-secondary mb-0">Render Markdown with GFM tables, task lists and fenced code.</p>
       </section>
 
       <section id="playground" aria-labelledby="playground-title" tabindex="-1">
@@ -1227,7 +1233,7 @@ import "@byuwur/md.view/style.css";
 
         // prettier-ignore
         const samples = {
-          showcase: {"name": "Default showcase", "source": "# A little Markdown. A real document.\n\nWrite something useful. Let **MD.view** handle the rendering.\n\n## Start small\n\nNo packages to install. No build step to configure.\n\n~~~js\nbyMDviewer(container, \"# Hello **world**\");\n~~~\n\n## Make yourself at home\n\n- [x] Edit this Markdown\n- [x] Try the options on the left\n- [ ] Drop the viewer into your website\n\n| You bring | The viewer brings |\n| :--- | :--- |\n| Plain Markdown | A readable document |\n| Your website | Light & dark themes |\n| A few lines of JS | No dependencies |\n\n> Simple is complicated enough.\n\n[Read the docs](https://github.com/byuwur/md.view#readme) = [Back to the start](#a-little-markdown-a-real-document)\n"},
+          showcase: {"name": "Default showcase", "source": "# A little Markdown. A real document.\n\nWrite something useful. Let **MD.view** handle the rendering.\n\n## Start small\n\nNo packages to install. No build step to configure.\n\n~~~js\nbyMDviewer(container, \"# Hello **world**\");\n~~~\n\n## Make yourself at home\n\n- [x] Edit this Markdown\n- [x] Try the options on the left\n- [ ] Drop the viewer into your website\n\n| You bring | The viewer brings |\n| :--- | :--- |\n| Plain Markdown | A readable document |\n| Your website | Light & dark themes |\n| A few lines of JS | No framework required |\n\n> Simple is complicated enough.\n\n[Read the docs](https://github.com/byuwur/md.view#readme) = [Back to the start](#a-little-markdown-a-real-document)\n"},
           headings: {"name": "Headings & anchors", "source": "# Your document\n\n[Jump to installation](#installation)\n\n## Installation\n\nHeadings get automatic IDs.\n\n### A smaller heading\n\n## Installation\n\nRepeated headings get unique IDs: installation-1.\n\n[Jump to the second one](#installation-1)"},
           formatting: {"name": "Inline formatting", "source": "# A few well-chosen words\n\n**Bold**, *italic*, ***both***, and ~~a change of plan~~.\n\nA little `inline code` goes a long way."},
           code: {"name": "Code blocks", "source": "# Code, as written\n\nInline: `const ready = true;`\n\n~~~javascript\nconst container = document.getElementById(\"document\");\nbyMDviewer(container, \"# Hello **world**\");\n~~~\n\nFenced blocks use CODE.view for syntax highlighting. Inline code stays simple.\n\n~~~html\n\u003c!-- Comments inside code stay visible. -->\n\u003cdiv>Raw code stays code.\u003c/div>\n~~~"},

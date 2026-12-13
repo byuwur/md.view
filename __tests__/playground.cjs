@@ -13,6 +13,21 @@ const engine = process.env.BROWSER_ENGINE || "chromium";
 assert.ok(["chromium", "firefox", "webkit"].includes(engine), "Unsupported BROWSER_ENGINE");
 const root = path.join(__dirname, "..");
 
+test("README, playground and share preview report the current corpus sizes", async () => {
+  const readme = await fs.readFile(path.join(root, "README.md"), "utf8");
+  const landing = await fs.readFile(path.join(root, "index.html"), "utf8");
+  for (const [file, name, version] of [
+    ["commonmark-0.31.2.json", "CommonMark", "CommonMark 0.31.2"],
+    ["gfm-0.29.json", "GitHub Flavored Markdown", "GFM 0.29-gfm"]
+  ]) {
+    const cases = JSON.parse(await fs.readFile(path.join(__dirname, file), "utf8"));
+    const count = cases.length;
+    assert.ok(readme.includes(count + " " + name), "README count for " + name);
+    assert.ok(landing.includes(count + " " + name), "Playground count for " + name);
+    assert.ok(landing.includes(count + "/" + count + " " + version), "Share preview for " + name);
+  }
+});
+
 test("MD playground loads, updates, and copies a starter", { timeout: 30000 }, async (t) => {
   const browser = await { chromium, firefox, webkit }[engine].launch({
     timeout: 10000,
