@@ -472,7 +472,11 @@ test("MD library", { timeout: 30000 }, async (t) => {
     );
     const displayed = await page.evaluate(async (url) => {
       const viewer = byMDviewer(root, url);
-      return (await viewer.ready) && root.textContent;
+      const copy = root.querySelector(".byVIEWcopy");
+      if (!copy.disabled) throw new Error("Copy enabled before loading");
+      const ready = await viewer.ready;
+      if (copy.disabled) throw new Error("Copy disabled after loading");
+      return ready && root.textContent;
     }, url);
     assert.match(displayed, /Rendered file/);
     assert.equal(await page.getByRole("link", { name: "Guide" }).getAttribute("href"), "https://files.test/guide.md");
@@ -488,6 +492,19 @@ test("MD library", { timeout: 30000 }, async (t) => {
     });
     assert.equal(rendered, false);
     assert.equal(await page.getByRole("heading", { name: "Current" }).count(), 1);
+  });
+
+  await t.test("copy stays unavailable after a failed load and a toolbar rebuild", async () => {
+    const url = "https://files.test/missing";
+    await page.route(url, (route) => route.fulfill({ status: 404, headers: { "Access-Control-Allow-Origin": "*" } }));
+    const ready = await page.evaluate(async (url) => {
+      const viewer = byMDviewer(root, url, { copyButton: false });
+      const result = await viewer.ready;
+      viewer.setOptions({ copyButton: true });
+      return result;
+    }, url);
+    assert.equal(ready, false);
+    assert.equal(await page.locator(".byVIEWcopy").isDisabled(), true);
   });
 
   assert.deepEqual(errors, [], "No uncaught browser errors");
