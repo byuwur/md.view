@@ -59,7 +59,7 @@ Use plain JavaScript, a web component or an adapter for React, Vue, Svelte, Angu
 npm install @byuwur/md.view@latest
 ```
 
-The examples import the base stylesheet. Add `@byuwur/md.view/themes.css` for optional palettes. The package uses modern ES modules with top-level await. Mount it on the client. The browser uses the first loaded copy of this library’s classic global.
+The examples import the base stylesheet. Add `@byuwur/md.view/themes.css` for optional palettes. The package uses modern ES modules with top-level await. Mount it on the client. The browser uses the first loaded copy of this library's classic global.
 
 | Entry                                 | Verified consumer versions                                               |
 | ------------------------------------- | ------------------------------------------------------------------------ |
@@ -342,7 +342,7 @@ const viewer = byMDviewer(target, "./example.md");
 await viewer.ready;
 ```
 
-Inline Markdown resolves relative links and images against the host page. Set `baseURL` to an absolute HTTP(S) document URL to render text loaded by your application. Fetched Markdown resolves them against the file’s final URL, including after redirects. Fragment links stay on the viewer page. Cross-origin files require CORS. A failed or superseded load resolves `ready` to `false`. Remote files are limited to 32 MiB each.
+Inline Markdown resolves relative links and images against the host page. Set `baseURL` to an absolute HTTP(S) document URL to render text loaded by your application. Fetched Markdown resolves them against the file's final URL, including after redirects. Fragment links stay on the viewer page. Cross-origin files require CORS. A failed or superseded load resolves `ready` to `false`. Remote files are limited to 32 MiB each.
 
 `byMDviewer(target, markdown?, options?)` renders inline Markdown synchronously and returns a controller with `ready` and `setOptions(changes)`. Invalid targets or source types throw `TypeError`. To replace the document, call the viewer again with the new Markdown source.
 
@@ -379,7 +379,7 @@ Pass options as the third argument, such as `byMDviewer(target, markdown, { brea
 | `controlsCompact`   | `true`              | Keep credits beside controls; `false` stacks them. Wraps as needed.                                                                 |
 | `controlsPosition`  | `"top"`             | Sticky `"top"` or `"bottom"` toolbar; invalid values use `"top"`.                                                                   |
 
-Plain-text copying preserves paragraph and code line breaks, excluding controls and credits. While the header’s **Copy** button is hovered or focused, holding Shift changes its label to **Copy MD**. Shift+click copies the original Markdown. Copy requires clipboard permission in a secure context.
+Plain-text copying preserves paragraph and code line breaks, excluding controls and credits. While the header's **Copy** button is hovered or focused, holding Shift changes its label to **Copy MD**. Shift+click copies the original Markdown. Copy requires clipboard permission in a secure context.
 
 Read the library version with `byMDviewer.VERSION`.
 
@@ -395,7 +395,7 @@ Controls use monospace by default; override `--by-view-controls-font` to change 
 
 Both modes support ATX and Setext headings, thematic breaks, nested quotes and lists, indented and fenced code, code spans, emphasis, links and images (including reference definitions), escapes, character references, and hard and soft line breaks. A leading tab can start an indented code block. Tabs inside a paragraph stay in the text.
 
-The default adds aligned GFM tables, read-only task checkboxes, strikethrough, and bare URL and email links. Both modes use the viewer’s README HTML and URL rules below. The compatibility runner compares serialized parser output with each published example.
+The default adds aligned GFM tables, read-only task checkboxes, strikethrough, and bare URL and email links. Both modes use the viewer's README HTML and URL rules below. The compatibility runner compares serialized parser output with each published example.
 
 Rendering normalizes CR/LF/CRLF and removes a leading BOM; Shift+Copy retains the original Markdown. Full-document rendering is synchronous and has no document-size limit. Bound large documents in the calling application; the inline parser's limit below does not cap the renderer.
 
@@ -424,7 +424,7 @@ Keep the Markdown files too. For offline use, save all four files beside your HT
 
 Label fences with `js`, `javascript`, or another language supported by the code viewer; aliases work too. Blocks inherit the document's palette, mode, and text size, including High Contrast. Custom palettes can override `--by-code-comment`, `--by-code-keyword`, `--by-code-string`, `--by-code-number`, `--by-code-property`, and `--by-code-tag` on `.byMDdocument`.
 
-Labeled fences show the author’s language identifier even without CODE.view. Omit the language for an unlabeled block, or use `setOptions({ showCodeLanguage: false })` to hide language labels. Code copying preserves the source. Inline code stays plain. Unknown languages stay uncolored; missing libraries or highlighting limits/errors leave the original code readable. No assets are fetched by the renderer. Loading the library later takes effect on the next render. Set `codeHighlighting: false` to opt out.
+Labeled fences show the author's language identifier even without CODE.view. Omit the language for an unlabeled block, or use `setOptions({ showCodeLanguage: false })` to hide language labels. Code copying preserves the source. Inline code stays plain. Unknown languages stay uncolored; missing libraries or highlighting limits/errors leave the original code readable. No assets are fetched by the renderer. Loading the library later takes effect on the next render. Set `codeHighlighting: false` to opt out.
 
 Set `codeLineNumbers: true` and `codeStatusBar: true` for the code viewer's compact frame, gutter, and status row. Both are off by default and can be switched independently. They also work with `codeHighlighting: false` for uncolored source. These options use the code viewer's fragment API, without mounting a nested viewer; copy excludes the presentation labels.
 
@@ -493,7 +493,7 @@ Options override container settings. Omit an option or pass `null` to keep its c
 <div id="viewer" class="dark" data-theme="github"></div>
 ```
 
-Use **Copy CSS** in the playground to export appearance settings. Set `--by-view-document-bg` for the outer background and `--by-view-container-bg` for panels and controls. Define custom palette variables on the component’s mode class and `[data-theme]` selector. For example:
+Use **Copy CSS** in the playground to export appearance settings. Set `--by-view-document-bg` for the outer background and `--by-view-container-bg` for panels and controls. Define custom palette variables on the component's mode class and `[data-theme]` selector. For example:
 
 ```css
 .byMDdocument.dark[data-theme="my-ocean"] {
@@ -514,7 +514,7 @@ Legacy integrations can use `#byVIEWtheme` or a detected `md.light.css` / `md.da
 
 The [compatibility runner](__tests__/commonmark.html) and automated browser tests compare exact serialized HTML against all 652 CommonMark and 677 GFM examples. The GFM core sections use the published core grammar (`extensions: false`), and its extension sections exercise GFM with extensions enabled. Expand an example to see the source, expected HTML, parser output, and the live README viewer. The HTTP playground and automated tests use local fixtures. Opening the HTML file directly fetches the published corpora.
 
-The test fixtures adapt John MacFarlane’s [CommonMark 0.31.2 examples](https://spec.commonmark.org/0.31.2/) and GitHub’s [0.29-gfm examples](https://github.github.com/gfm/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They contain the example number, section, Markdown, and expected HTML, with the GFM page’s visible tab markers restored to tabs.
+The test fixtures adapt John MacFarlane's [CommonMark 0.31.2 examples](https://spec.commonmark.org/0.31.2/) and GitHub's [0.29-gfm examples](https://github.github.com/gfm/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They contain the example number, section, Markdown, and expected HTML, with the GFM page's visible tab markers restored to tabs.
 
 Use Node.js 24 LTS and run these commands from the repository root. For playground checks, check out the companion repositories beside this repository using the tags in [the rendering workflow](.github/workflows/rendering.yml).
 
@@ -528,7 +528,7 @@ npm run release:test
 
 [CI](.github/workflows/rendering.yml) runs Chromium, Firefox and WebKit by default. Manual runs can target one browser.
 
-The [release workflow](.github/workflows/release.yml) tests the regular and minified ZIPs. Both contain the runtime files, README and license. The build manifest records the version and source commit. The local build writes `dist/assets/` and `dist/RELEASE_NOTES.md`. Use `--offline` for local minification. Publish by pushing a version tag matching the library’s `VERSION` (for example, `v2` for version 2).
+The [release workflow](.github/workflows/release.yml) tests the regular and minified ZIPs. Both contain the runtime files, README and license. The build manifest records the version and source commit. The local build writes `dist/assets/` and `dist/RELEASE_NOTES.md`. Use `--offline` for local minification. Publish by pushing a version tag matching the library's `VERSION` (for example, `v2` for version 2).
 
 Run `npm run verify:package` to pack, install and check this package in a fresh consumer. It prints the tested tarball path and SHA-512. For the first public npm release, verify that the tag and its commit on `main` both passed the release checks before running `npm publish <verified-tarball-path> --access public --ignore-scripts`. For subsequent releases, configure the npm trusted publisher for this repository, workflow `release.yml`, environment `npm`. A matching tag waits for the same commit to pass the release workflow on `main` before publishing the GitHub release and then the verified npm tarball. To retry an unpublished npm version, dispatch the workflow on that tag. The retry requires the same passing checks and a published GitHub release for that commit.
 
