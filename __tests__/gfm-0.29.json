@@ -468,7 +468,7 @@
     "example": 321,
     "section": "Entity and numeric character references",
     "markdown": "&nbsp; &amp; &copy; &AElig; &Dcaron;\n&frac34; &HilbertSpace; &DifferentialD;\n&ClockwiseContourIntegral; &ngE;\n",
-    "html": "<p>  &amp; © Æ Ď\n¾ ℋ ⅆ\n∲ ≧̸</p>\n"
+    "html": "<p>\u00A0 &amp; © Æ Ď\n¾ ℋ ⅆ\n∲ ≧̸</p>\n"
   },
   { "example": 322, "section": "Entity and numeric character references", "markdown": "&#35; &#1234; &#992; &#0;\n", "html": "<p># Ӓ Ϡ �</p>\n" },
   { "example": 323, "section": "Entity and numeric character references", "markdown": "&#X22; &#XD06; &#xcab;\n", "html": "<p>&quot; ആ ಫ</p>\n" },
@@ -496,8 +496,8 @@
   { "example": 340, "section": "Code spans", "markdown": "` `` `\n", "html": "<p><code>``</code></p>\n" },
   { "example": 341, "section": "Code spans", "markdown": "`  ``  `\n", "html": "<p><code> `` </code></p>\n" },
   { "example": 342, "section": "Code spans", "markdown": "` a`\n", "html": "<p><code> a</code></p>\n" },
-  { "example": 343, "section": "Code spans", "markdown": "` b `\n", "html": "<p><code> b </code></p>\n" },
-  { "example": 344, "section": "Code spans", "markdown": "` `\n`  `\n", "html": "<p><code> </code>\n<code>  </code></p>\n" },
+  { "example": 343, "section": "Code spans", "markdown": "`\u00A0b\u00A0`\n", "html": "<p><code>\u00A0b\u00A0</code></p>\n" },
+  { "example": 344, "section": "Code spans", "markdown": "`\u00A0`\n`  `\n", "html": "<p><code>\u00A0</code>\n<code>  </code></p>\n" },
   { "example": 345, "section": "Code spans", "markdown": "``\nfoo\nbar  \nbaz\n``\n", "html": "<p><code>foo bar   baz</code></p>\n" },
   { "example": 346, "section": "Code spans", "markdown": "``\nfoo \n``\n", "html": "<p><code>foo </code></p>\n" },
   { "example": 347, "section": "Code spans", "markdown": "`foo   bar \nbaz`\n", "html": "<p><code>foo   bar  baz</code></p>\n" },
@@ -516,7 +516,7 @@
   { "example": 360, "section": "Emphasis and strong emphasis", "markdown": "*foo bar*\n", "html": "<p><em>foo bar</em></p>\n" },
   { "example": 361, "section": "Emphasis and strong emphasis", "markdown": "a * foo bar*\n", "html": "<p>a * foo bar*</p>\n" },
   { "example": 362, "section": "Emphasis and strong emphasis", "markdown": "a*\"foo\"*\n", "html": "<p>a*&quot;foo&quot;*</p>\n" },
-  { "example": 363, "section": "Emphasis and strong emphasis", "markdown": "* a *\n", "html": "<p>* a *</p>\n" },
+  { "example": 363, "section": "Emphasis and strong emphasis", "markdown": "*\u00A0a\u00A0*\n", "html": "<p>*\u00A0a\u00A0*</p>\n" },
   { "example": 364, "section": "Emphasis and strong emphasis", "markdown": "foo*bar*\n", "html": "<p>foo<em>bar</em></p>\n" },
   { "example": 365, "section": "Emphasis and strong emphasis", "markdown": "5*6*78\n", "html": "<p>5<em>6</em>78</p>\n" },
   { "example": 366, "section": "Emphasis and strong emphasis", "markdown": "_foo bar_\n", "html": "<p><em>foo bar</em></p>\n" },
@@ -684,7 +684,7 @@
     "html": "<p><a href=\"/url\" title=\"title\">link</a>\n<a href=\"/url\" title=\"title\">link</a>\n<a href=\"/url\" title=\"title\">link</a></p>\n"
   },
   { "example": 515, "section": "Links", "markdown": "[link](/url \"title \\\"&quot;\")\n", "html": "<p><a href=\"/url\" title=\"title &quot;&quot;\">link</a></p>\n" },
-  { "example": 516, "section": "Links", "markdown": "[link](/url \"title\")\n", "html": "<p><a href=\"/url%C2%A0%22title%22\">link</a></p>\n" },
+  { "example": 516, "section": "Links", "markdown": "[link](/url\u00A0\"title\")\n", "html": "<p><a href=\"/url%C2%A0%22title%22\">link</a></p>\n" },
   { "example": 517, "section": "Links", "markdown": "[link](/url \"title \"and\" title\")\n", "html": "<p>[link](/url &quot;title &quot;and&quot; title&quot;)</p>\n" },
   { "example": 518, "section": "Links", "markdown": "[link](/url 'title \"and\" title')\n", "html": "<p><a href=\"/url\" title=\"title &quot;and&quot; title\">link</a></p>\n" },
   { "example": 519, "section": "Links", "markdown": "[link](   /uri\n  \"title\"  )\n", "html": "<p><a href=\"/uri\" title=\"title\">link</a></p>\n" },

@@ -109,7 +109,7 @@
     <main>
       <h1>Markdown compatibility</h1>
       <p>MD.view against the published CommonMark and GitHub Flavored Markdown examples.</p>
-      <p>Checks compare serialized HTML with each published example. GFM extensions are enabled in the extension sections. The live preview uses the viewer’s README HTML and URL rules.</p>
+      <p>Checks compare serialized HTML with each published example. GFM extensions are enabled in the extension sections. The live preview uses the viewer's README HTML and URL rules.</p>
       <nav aria-label="Test controls">
         <button id="run" type="button">Run again</button>
         <select id="suite" aria-label="Suite">
@@ -131,8 +131,8 @@
     </main>
     <script>
       const suite = document.querySelector("#suite");
-      const commonMark = "https://spec.commonmark.org/0.31.2/";
-      const github = "https://github.github.com/gfm/";
+      const COMMON_MARK = "https://spec.commonmark.org/0.31.2/";
+      const GITHUB = "https://github.github.com/gfm/";
       const results = document.querySelector("#results");
       const status = document.querySelector("#status");
       const section = document.querySelector("#section");
@@ -192,7 +192,7 @@
             grid.append(cell);
           }
           const link = document.createElement("a");
-          link.href = `${dialect === "gfm" ? github : commonMark}#example-${example.example}`;
+          link.href = `${dialect === "gfm" ? GITHUB : COMMON_MARK}#example-${example.example}`;
           link.textContent = `Example ${example.example} in the specification`;
           row.append(grid, link);
           if (matchMedia("(prefers-color-scheme: dark)").matches) preview.classList.add("dark");
@@ -221,7 +221,7 @@
       // Browsers restrict file:// fetches to sibling JSON. Directly opened copies use the published corpora.
       async function loadExamples(gfm) {
         const online = location.protocol === "file:";
-        const url = online ? (gfm ? github : commonMark + "spec.json") : gfm ? "./gfm-0.29.json" : "./commonmark-0.31.2.json";
+        const url = online ? (gfm ? GITHUB : COMMON_MARK + "spec.json") : gfm ? "./gfm-0.29.json" : "./commonmark-0.31.2.json";
         const response = await fetch(url);
         if (!response.ok) throw new Error(`HTTP ${response.status} loading the specification.`);
         if (!online || !gfm) return response.json();
