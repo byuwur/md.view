@@ -661,7 +661,7 @@
       .trim()
       .replace(/\s/g, " ")
       .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
-      .replace(/ /g, "-");
+      .replaceAll(" ", "-");
 
   /**
    * Generates a document-wide unique heading ID.
@@ -726,16 +726,23 @@
     return HTML_TAG.exec(source)?.[0];
   };
 
+  const INLINE_TAGS = new Set(["kbd", "sub", "sup", "b", "strong", "i", "em", "ins", "del", "s", "mark", "code", "a", "p", "div", "pre", "table", "thead", "tbody", "tr", "th", "td", "blockquote"]);
+  const IMAGE_SIZES = ["original", "xs", "small", "regular", "large", "xl"];
+  const ATTRIBUTE_TAGS = ["a", "img", "p", "div", "pre", "th", "td"];
+
   /** Accept only README formatting elements and their supported attributes. */
   const readInlineHTML = (source, withImages, withLinks) => {
-    const simple = /^<(\/?)(kbd|sub|sup|b|strong|i|em|ins|del|s|mark|code|a|p|div|pre|table|thead|tbody|tr|th|td|blockquote)[ \t]*>/i.exec(source);
-    if (simple && (simple[2].toLowerCase() !== "a" || withLinks)) {
-      return { length: simple[0].length, type: simple[1] ? "htmlClose" : "htmlOpen", tag: simple[2].toLowerCase() };
+    // Capture the optional closing slash and tag name before checking the allowed elements.
+    const simple = /^<(\/?)([a-z]+)[ \t]*>/i.exec(source);
+    const tag = simple?.[2].toLowerCase();
+    if (INLINE_TAGS.has(tag) && (tag !== "a" || withLinks)) {
+      return { length: simple[0].length, type: simple[1] ? "htmlClose" : "htmlOpen", tag };
     }
     const br = /^<br[ \t]*\/?>/i.exec(source);
     if (br) return { length: br[0].length, type: "br" };
-    const name = /^<(a|img|p|div|pre|th|td)(?=[ \t\n])/i.exec(source)?.[1].toLowerCase();
-    if (!name || (name === "img" && !withImages) || (name === "a" && !withLinks)) return null;
+    // An attribute must be separated from its tag by whitespace.
+    const name = /^<([a-z]+)(?=[ \t\n])/i.exec(source)?.[1].toLowerCase();
+    if (!ATTRIBUTE_TAGS.includes(name) || (name === "img" && !withImages) || (name === "a" && !withLinks)) return null;
     // Read one attribute at the current offset, keeping the value from its double-quoted, single-quoted or unquoted capture.
     const ATTRIBUTE = /[ \t\n]+([a-z]+)[ \t\n]*=[ \t\n]*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))/iy;
     const allowed = name === "img" ? ["src", "alt", "title", "width", "height"] : name === "a" ? ["href", "title"] : name === "pre" ? ["language"] : ["align"];
@@ -753,7 +760,7 @@
     const close = source.slice(end).match(/^[ \t]*\/?>/);
     if (!close) return null;
     if (name !== "a" && name !== "img") {
-      if (attrs.align && !/^(?:left|center|right)$/i.test(attrs.align)) return null;
+      if (attrs.align && !["left", "center", "right"].includes(attrs.align.toLowerCase())) return null;
       return { length: end + close[0].length, type: "htmlOpen", tag: name, align: attrs.align, language: attrs.language };
     }
     if (name === "a") {
@@ -846,7 +853,7 @@
         const run = markerRun(text, i),
           close = findClosingCodeRun(text, i + run, run);
         if (close !== -1) {
-          let value = text.slice(i + run, close).replace(/\n/g, " ");
+          let value = text.slice(i + run, close).replaceAll("\n", " ");
           if (value.startsWith(" ") && value.endsWith(" ") && /[^ ]/.test(value)) value = value.slice(1, -1);
           i = formatted("code", i, close + run, i + run, close, { text: value });
           continue;
@@ -887,7 +894,9 @@
               if (child.auto && child.from === child.bodyFrom) child.type = "text";
             }
             const children = resolveEmphasis(label, brackets.length + 1);
-            const size = !options[RAW_SOURCE] && opener.image && /^<!--[ \t]*bymd:size=(original|xs|small|regular|large|xl)[ \t]*-->/.exec(text.slice(end + 1));
+            // Only consume a size comment immediately after an image with a supported size.
+            const hint = !options[RAW_SOURCE] && opener.image && /^<!--[ \t]*bymd:size=([a-z]+)[ \t]*-->/.exec(text.slice(end + 1));
+            const size = hint && IMAGE_SIZES.includes(hint[1]) ? hint : null;
             const to = end + 1 + (size ? size[0].length : 0);
             tokens[opener.index] = destinationToken({
               type: opener.image ? "image" : "link",
@@ -931,12 +940,13 @@
         const url = boundary && /^(?:https?:\/\/|www\.)(?:[\w-]+\.)*[a-z\d-]+\.[a-z\d-]+(?![\w.-]*[\w-])[^\s<]*/i.exec(rest);
         const email = boundary && /^(?:(?:mailto|xmpp):)?[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z0-9]+(?![\w-])/i.exec(rest);
         const address = email?.[0];
-        const resource = /^xmpp:/i.test(address || "") ? /^\/[a-z\d@._-]+/i.exec(rest.slice(address.length))?.[0] || "" : "";
+        const resource = address?.slice(0, 5).toLowerCase() === "xmpp:" ? /^\/[a-z\d@._-]+/i.exec(rest.slice(address.length))?.[0] || "" : "";
         // Inside an open label, stop the bare URL before the bracket that starts an inline destination or reference.
         const raw = url && (brackets.length ? url[0].split(/\](?=\(|\[)/, 1)[0] : url[0]);
         const value = raw ? trimBareUrl(raw.replace(/&[a-z\d]+;$/i, "")) : address && address + resource;
         if (value) {
           // Autolink labels keep their literal spelling.
+          const prefix = value.slice(0, 7).toLowerCase();
           literal(i);
           tokens.push({
             type: "link",
@@ -944,7 +954,7 @@
             to: i + value.length,
             bodyFrom: i,
             bodyTo: i + value.length,
-            url: email ? (/^(?:mailto|xmpp):/i.test(value) ? value : `mailto:${value}`) : /^www\./i.test(value) ? `http://${value}` : value,
+            url: email ? (prefix.startsWith("mailto:") || prefix.startsWith("xmpp:") ? value : `mailto:${value}`) : prefix.startsWith("www.") ? `http://${value}` : value,
             auto: true,
             text: value
           });
@@ -1223,7 +1233,7 @@
     return cells;
   };
 
-  const splitTableRow = (line) => tableCells(line).map((cell) => cell.text.replace(/\\\|/g, "|"));
+  const splitTableRow = (line) => tableCells(line).map((cell) => cell.text.replaceAll("\\|", "|"));
 
   /**
    * Parses a Markdown table separator row.
@@ -1249,8 +1259,15 @@
   };
 
   // HTML block types 1–5 end at a delimiter, even across blank lines. Types 6–7 end at a blank line.
-  const BLOCK_TAG =
-    /^ {0,3}<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?=[ \t]|\/?>|$)/i;
+  const BLOCK_TAGS = new Set([
+    "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup", "dd",
+    "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
+    "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe",
+    "legend", "li", "link", "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p",
+    "param", "search", "section", "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr",
+    "track", "ul"
+  ]);
+  const PARAGRAPH_TAGS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "pre"];
   const isBlank = (line) => /^[ \t]*$/.test(line);
   const htmlBlockEnd = (line, dialect, interrupt = false) => {
     if (!/^ {0,3}</.test(line)) return;
@@ -1261,7 +1278,9 @@
     if (source.startsWith("<?")) return /\?>/;
     if (source.startsWith("<![CDATA[")) return /\]\]>/;
     if ((dialect === "gfm" ? /^<![A-Z]/ : /^<![A-Za-z]/).test(source)) return />/;
-    if (BLOCK_TAG.test(line) && !(dialect === "gfm" && /^<\/?search(?=[ \t/>]|$)/i.test(source))) return null;
+    // Match a complete tag name. The older GFM grammar treats search as an ordinary tag.
+    const block = /^<\/?([a-z][a-z\d]*)(?=[ \t]|\/?>|$)/i.exec(source)?.[1].toLowerCase();
+    if (BLOCK_TAGS.has(block) && !(dialect === "gfm" && block === "search")) return null;
     // A complete tag (type 7) cannot interrupt an existing paragraph.
     if (!interrupt) {
       // Closing tags always qualify. The older GFM grammar includes textarea among ordinary open tags.
@@ -1492,7 +1511,7 @@
       options[INLINE_QUEUE].push([parent, text]);
       return;
     }
-    const base = options[SOURCE_BASE] || (typeof options.baseURL === "string" && /^https?:\/\//i.test(options.baseURL) ? options.baseURL : undefined);
+    const base = options[SOURCE_BASE] || (typeof options.baseURL === "string" && ["http://", "https://"].some((prefix) => options.baseURL.toLowerCase().startsWith(prefix)) ? options.baseURL : undefined);
     const append = (target, tokens) => {
       for (const token of tokens) {
         if (token.type === "raw") {
@@ -1570,7 +1589,7 @@
     const slot = (node) => nodes.push(node) - 1;
     const write = (node) => {
       if (node.nodeType === Node.TEXT_NODE) {
-        markup.push(node.data.replace(/&/g, "&amp;").replace(/</g, "&lt;"));
+        markup.push(node.data.replaceAll("&", "&amp;").replaceAll("<", "&lt;"));
         return;
       }
       const tag = tags.get(node);
@@ -1589,7 +1608,7 @@
         // CODE.view owns its highlighted nodes. Put the original pre back after HTML balancing.
         if (!element.classList.contains("byMDcodeBlock")) for (const child of element.childNodes) write(child);
         markup.push("</" + name + ">");
-        if (/^(?:p|h[1-6]|pre|blockquote|ol|ul|table)$/.test(name)) markup.push("\n");
+        if (PARAGRAPH_TAGS.includes(name) || ["blockquote", "ol", "ul", "table"].includes(name)) markup.push("\n");
       }
     };
     for (const child of content.childNodes) write(child);
@@ -1956,11 +1975,10 @@
   }
 
   // Normalize line endings and remove the BOM.
-  const normalize = (text) =>
-    text
-      .replace(/\r\n?/g, "\n")
-      .replace(/^\uFEFF/, "")
-      .replace(/\0/g, "\ufffd");
+  const normalize = (text) => {
+    if (text.startsWith("\uFEFF")) text = text.slice(1);
+    return text.replace(/\r\n?/g, "\n").replaceAll("\0", "\ufffd");
+  };
 
   function parseBlocks(content, normalized, options) {
     options[REFERENCES] = new Map();
@@ -2047,7 +2065,7 @@
    * @param {boolean} [options.codeLineNumbers=false] - Adds non-copying line-number gutters to fences.
    * @param {boolean} [options.codeStatusBar=false] - Shows the language and line count above fences.
    * @param {boolean} [options.breaks=false]
-   * @param {string} [options.headingIdPrefix=""] Prefix for this viewer’s headings and matching fragment links.
+   * @param {string} [options.headingIdPrefix=""] Prefix for this viewer's headings and matching fragment links.
    * @param {string|false} [options.linkTarget="_blank"]
    * @param {boolean} [options.toolbar=true] - Show the viewer header.
    * @param {boolean} [options.credits=true] - Show attribution in the header.
@@ -2288,7 +2306,7 @@
     const raw = new Map();
     const root = document.createDocumentFragment();
     parseBlocks(root, normalize(source), { dialect, withLinks: true, withImages: true, withTables: gfm, withTasks: gfm, withAutolinks: gfm, withStrikethrough: gfm, [RAW_SOURCE]: raw });
-    const escape = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const escape = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
     const attr = (name, value) => (value === null ? "" : " " + name + '="' + escape(value) + '"');
     const write = (node) => {
       if (raw.has(node)) {
@@ -2337,7 +2355,7 @@
         case "tr":
           return "<" + tag + attr("start", node.getAttribute("start")) + ">\n" + body + "</" + tag + ">\n";
         default:
-          return "<" + tag + ">" + body + "</" + tag + ">" + (/^(?:p|h[1-6]|pre)$/.test(tag) ? "\n" : "");
+          return "<" + tag + ">" + body + "</" + tag + ">" + (PARAGRAPH_TAGS.includes(tag) ? "\n" : "");
       }
     };
     return write(root);
