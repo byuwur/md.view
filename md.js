@@ -14,10 +14,10 @@
   // ===== METADATA =====
   byMDviewer.VERSION = "4.2"; // 2026-12-11
   // Mirrored helpers are checked by code.view/.github/scripts/check-family.mjs.
-  const componentName = "MD.view";
-  const themeFile = "md";
-  const documentClass = "byMDdocument";
-  const contentSelector = ":scope > .byMDcontent";
+  const COMPONENT_NAME = "MD.view";
+  const THEME_FILE = "md";
+  const DOCUMENT_CLASS = "byMDdocument";
+  const CONTENT_SELECTOR = ":scope > .byMDcontent";
 
   // ===== CONSTANTS =====
   // CommonMark backslash escapes cover the four ASCII punctuation ranges, including the backtick at 0x60.
@@ -47,7 +47,7 @@
   };
 
   // ===== APPEARANCE =====
-  const extraPalettes = new Set([
+  const EXTRA_PALETTES = new Set([
     "dracula",
     "darcula",
     "nord",
@@ -95,11 +95,11 @@
   ]);
   const warnedPalettes = new Set();
   const warnMissingThemes = (element, palette = element.dataset.theme) => {
-    if (!extraPalettes.has(palette) || warnedPalettes.has(palette)) return;
+    if (!EXTRA_PALETTES.has(palette) || warnedPalettes.has(palette)) return;
     const document = element.ownerDocument;
-    if (document.defaultView.getComputedStyle(document.documentElement).getPropertyValue(`--by-${themeFile}-themes-loaded`).trim() === "1") return;
+    if (document.defaultView.getComputedStyle(document.documentElement).getPropertyValue(`--by-${THEME_FILE}-themes-loaded`).trim() === "1") return;
     warnedPalettes.add(palette);
-    console.warn(`${componentName}: Palette "${palette}" requires ${themeFile}.themes.css. Import it after ${themeFile}.css. https://${themeFile}.byuwur.co/`);
+    console.warn(`${COMPONENT_NAME}: Palette "${palette}" requires ${THEME_FILE}.themes.css. Import it after ${THEME_FILE}.css. https://${THEME_FILE}.byuwur.co/`);
   };
 
   const getLocalTheme = (target) => {
@@ -131,7 +131,7 @@
 
   const applyContentAppearance = (element, options, content) => {
     const size = applyAppearance(element, options);
-    const previous = element.querySelector(contentSelector);
+    const previous = element.querySelector(CONTENT_SELECTOR);
     content.style.fontSize = size || previous?.style.fontSize || "";
     content.dataset.byViewDefaultFontSize = size || previous?.dataset.byViewDefaultFontSize || "";
   };
@@ -167,17 +167,17 @@
    */
   const createThemeToggle = (element) => {
     // Capture the legacy stylesheet directory, light/dark mode and query or fragment separately so toggling replaces only the mode.
-    const themePattern = new RegExp(`^([^?#]*/)?${themeFile}\\.(light|dark)\\.css([?#].*)?$`, "i");
-    const stylesheet = [document.getElementById("byVIEWtheme"), ...document.querySelectorAll('link[rel~="stylesheet"]')].find((link) => link && themePattern.test(link.getAttribute("href") || ""));
-    const legacyTheme = () => (stylesheet?.isConnected ? (stylesheet.getAttribute("href") || "").match(themePattern) : null);
+    const THEME_PATTERN = new RegExp(`^([^?#]*/)?${THEME_FILE}\\.(light|dark)\\.css([?#].*)?$`, "i");
+    const stylesheet = [document.getElementById("byVIEWtheme"), ...document.querySelectorAll('link[rel~="stylesheet"]')].find((link) => link && THEME_PATTERN.test(link.getAttribute("href") || ""));
+    const legacyTheme = () => (stylesheet?.isConnected ? (stylesheet.getAttribute("href") || "").match(THEME_PATTERN) : null);
     const getTheme = () => getLocalTheme(element) || legacyTheme()?.[2].toLowerCase() || "light";
     const button = createThemeButton();
     const sync = () => {
       const next = getTheme() === "dark" ? "light" : "dark";
-      const toggles = !getLocalTheme(element) && legacyTheme() ? [button, ...document.querySelectorAll(`.${documentClass} > .byVIEWtoolbar > .byVIEWcontrols > .byVIEWthemeToggle`)] : [button];
+      const toggles = !getLocalTheme(element) && legacyTheme() ? [button, ...document.querySelectorAll(`.${DOCUMENT_CLASS} > .byVIEWtoolbar > .byVIEWcontrols > .byVIEWthemeToggle`)] : [button];
       for (const toggle of toggles) {
         // A legacy link must not change the controls of independently themed viewers.
-        if (toggle !== button && getLocalTheme(toggle.closest(`.${documentClass}`))) continue;
+        if (toggle !== button && getLocalTheme(toggle.closest(`.${DOCUMENT_CLASS}`))) continue;
         toggle.title = `Switch to ${next} theme`;
         toggle.setAttribute("aria-label", toggle.title);
       }
@@ -188,7 +188,7 @@
         const href = stylesheet.getAttribute("href");
         stylesheet.setAttribute(
           "href",
-          href.replace(themePattern, (_, path = "", theme, suffix = "") => `${path}${themeFile}.${next}.css${suffix}`)
+          href.replace(THEME_PATTERN, (_, path = "", theme, suffix = "") => `${path}${THEME_FILE}.${next}.css${suffix}`)
         );
       } else {
         // Preserve attribute-only themes and keep existing mode classes in sync.
@@ -253,20 +253,20 @@
     return { group: sizes, sync };
   };
 
-  const copyHoverText = "Copy";
-  const copyShiftText = "Copy MD";
-  const copyTitle = "Copy text (Shift+click for Markdown)";
+  const COPY_HOVER_TEXT = "Copy";
+  const COPY_SHIFT_TEXT = "Copy MD";
+  const COPY_TITLE = "Copy text (Shift+click for Markdown)";
   let copyShiftPressed = false;
 
   const showCopyAction = (button, active) => {
-    const caption = active ? (copyShiftPressed ? copyShiftText : copyHoverText) : "Copy";
+    const caption = active ? (copyShiftPressed ? COPY_SHIFT_TEXT : COPY_HOVER_TEXT) : "Copy";
     delete button.dataset.state;
     // WebKit cancels a pointer click if focus replaces the pressed text node.
     const text = button.lastElementChild.firstChild;
     if (text.data !== caption) text.data = caption;
     button.lastElementChild.dataset.action = caption;
-    button.title = copyTitle;
-    button.setAttribute("aria-label", active && copyShiftPressed ? copyShiftText : copyTitle);
+    button.title = COPY_TITLE;
+    button.setAttribute("aria-label", active && copyShiftPressed ? COPY_SHIFT_TEXT : COPY_TITLE);
   };
 
   const syncCopyShift = (event) => {
@@ -274,7 +274,7 @@
     const pressed = !!event.shiftKey;
     if (pressed === copyShiftPressed) return;
     copyShiftPressed = pressed;
-    for (const button of document.querySelectorAll(`.${documentClass} > .byVIEWtoolbar .byVIEWcopy:is(:hover, :focus-visible)`)) showCopyAction(button, true);
+    for (const button of document.querySelectorAll(`.${DOCUMENT_CLASS} > .byVIEWtoolbar .byVIEWcopy:is(:hover, :focus-visible)`)) showCopyAction(button, true);
   };
 
   // A hovered preview can receive pointer events while its host page still has keyboard focus.
@@ -330,7 +330,7 @@
         message = "Copy failed. Check clipboard access.";
       } finally {
         button.disabled = !canCopy();
-        button.title = `${message} ${copyTitle}`;
+        button.title = `${message} ${COPY_TITLE}`;
         button.setAttribute("aria-label", button.title);
       }
     });
@@ -345,7 +345,7 @@
     controls.setAttribute("aria-label", "Viewer controls");
     const info = node("small", "byVIEWinfo");
     for (const [text, href] of [
-      [componentName, `https://github.com/byuwur/${themeFile}.view`],
+      [COMPONENT_NAME, `https://github.com/byuwur/${THEME_FILE}.view`],
       ["@byUwUr", "https://byuwur.co"]
     ]) {
       const link = node("a", "", text);
@@ -618,7 +618,7 @@
   // Use the browser's entity table without shipping a copy in the viewer.
   const entityDecoder = global.document?.createElement("template");
   // The sticky match reads an entity only at the current offset. A semicolon is required, and numeric references have bounded digit counts.
-  const entityPattern = /&(?:[a-z][a-z\d]*|#\d{1,7}|#x[\da-f]{1,6});/iy;
+  const ENTITY_PATTERN = /&(?:[a-z][a-z\d]*|#\d{1,7}|#x[\da-f]{1,6});/iy;
   const decodeEntity = (entity) => {
     if (entity[1] === "#") {
       const code = entity[2].toLowerCase() === "x" ? parseInt(entity.slice(3), 16) : parseInt(entity.slice(2), 10);
@@ -692,11 +692,11 @@
   const trimBareUrl = (value) => {
     let end = value.length;
     while (end > 0 && ".,!?;:".includes(value[end - 1])) end--;
-    const pairs = [
+    const PAIRS = [
       ["(", ")"],
       ["[", "]"]
     ];
-    for (const [open, close] of pairs) {
+    for (const [open, close] of PAIRS) {
       if (value[end - 1] !== close) continue;
       let excess = 0;
       for (let index = 0; index < end; index++) {
@@ -737,18 +737,18 @@
     const name = /^<(a|img|p|div|pre|th|td)(?=[ \t\n])/i.exec(source)?.[1].toLowerCase();
     if (!name || (name === "img" && !withImages) || (name === "a" && !withLinks)) return null;
     // Read one attribute at the current offset, keeping the value from its double-quoted, single-quoted or unquoted capture.
-    const attribute = /[ \t\n]+([a-z]+)[ \t\n]*=[ \t\n]*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))/iy;
+    const ATTRIBUTE = /[ \t\n]+([a-z]+)[ \t\n]*=[ \t\n]*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))/iy;
     const allowed = name === "img" ? ["src", "alt", "title", "width", "height"] : name === "a" ? ["href", "title"] : name === "pre" ? ["language"] : ["align"];
     const attrs = Object.create(null);
     let end = name.length + 1;
     for (;;) {
-      attribute.lastIndex = end;
-      const match = attribute.exec(source);
+      ATTRIBUTE.lastIndex = end;
+      const match = ATTRIBUTE.exec(source);
       if (!match) break;
       const key = match[1].toLowerCase();
       if (!allowed.includes(key) || Object.hasOwn(attrs, key)) return null;
       attrs[key] = (match[2] ?? match[3] ?? match[4]).replace(/&(?:\w+|#\d+|#x[\da-f]+);/gi, (value) => decodeEntity(value) ?? value);
-      end = attribute.lastIndex;
+      end = ATTRIBUTE.lastIndex;
     }
     const close = source.slice(end).match(/^[ \t]*\/?>/);
     if (!close) return null;
@@ -975,8 +975,8 @@
         continue;
       }
       if (char === "&") {
-        entityPattern.lastIndex = i;
-        const match = entityPattern.exec(text);
+        ENTITY_PATTERN.lastIndex = i;
+        const match = ENTITY_PATTERN.exec(text);
         const value = match?.index === i ? decodeEntity(match[0]) : null;
         if (value !== null && value !== undefined) {
           i = formatted("entity", i, i + match[0].length, i, i + match[0].length, { text: value });
@@ -2188,7 +2188,7 @@
     sourceRequests.delete(element);
     // Clear the target safely.
     element.textContent = "";
-    element.classList.add(documentClass);
+    element.classList.add(DOCUMENT_CLASS);
     const appear = syncMotion(element, options);
     // Paint opacity 0 before starting each requested fade.
     if (appear) element.classList.remove("byVIEWready");
@@ -2295,8 +2295,8 @@
         const source = raw.get(node);
         // GFM's tagfilter escapes the opening angle of these nine tags, including closing tags.
         if (!gfm) return source;
-        const filtered = /<(\/?(?:title|textarea|style|xmp|iframe|noembed|noframes|script|plaintext))(?=[\t\n\f\r />])/gi;
-        return source.replace(filtered, (match, name, offset) => (!offset || source.endsWith("\n") ? "&lt;" + name : match));
+        const FILTERED = /<(\/?(?:title|textarea|style|xmp|iframe|noembed|noframes|script|plaintext))(?=[\t\n\f\r />])/gi;
+        return source.replace(FILTERED, (match, name, offset) => (!offset || source.endsWith("\n") ? "&lt;" + name : match));
       }
       if (node.nodeType === Node.TEXT_NODE) return escape(node.data);
       const tag = node.localName;
