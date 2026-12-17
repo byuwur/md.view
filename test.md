@@ -303,6 +303,7 @@ Inside the quote and list below, the comment delimiters, marker, headings and ta
     # A source heading
 
     - [ ] A source task
+
     <!-- nested list sample -->
     ```
 

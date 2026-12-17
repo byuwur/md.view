@@ -559,8 +559,7 @@ const host = document.createElement("div");
 document.body.append(host);
 const view = createInstance(host, "# Example");
 await view.ready;
-// Call view.update(value, options) for changes and view.destroy() on unmount.</textarea
-            >
+// Call view.update(value, options) for changes and view.destroy() on unmount.</textarea>
             <textarea id="example-element" data-language="javascript">
 import { defineElement } from "@byuwur/md.view/element";
 import "@byuwur/md.view/style.css";
@@ -568,8 +567,7 @@ import "@byuwur/md.view/style.css";
 const MDview = defineElement();
 const element = new MDview();
 element.value = "# Example";
-document.body.append(element);</textarea
-            >
+document.body.append(element);</textarea>
             <textarea id="example-react" data-language="jsx">
 import React from "react";
 import MDview from "@byuwur/md.view/react";
@@ -578,8 +576,7 @@ import "@byuwur/md.view/style.css";
 export default function App() {
   const value = "# Example";
   return <MDview value={value} />;
-}</textarea
-            >
+}</textarea>
             <textarea id="example-preact" data-language="jsx">
 import React from "react";
 import MDview from "@byuwur/md.view/react";
@@ -590,8 +587,7 @@ export function App() {
   return <MDview value={value} />;
 }
 
-export default App;</textarea
-            >
+export default App;</textarea>
             <textarea id="example-vue" data-language="html">
 &lt;script setup>
 import MDview from "@byuwur/md.view/vue";
@@ -602,8 +598,7 @@ const value = "# Example";
 
 <template>
   <MDview :value="value" />
-</template></textarea
-            >
+</template></textarea>
             <textarea id="example-svelte" data-language="html">
 &lt;script>
   import MDview from "@byuwur/md.view/svelte";
@@ -612,8 +607,7 @@ const value = "# Example";
   const value = "# Example";
 &lt;/script>
 
-<MDview {value} /></textarea
-            >
+<MDview {value} /></textarea>
             <textarea id="example-angular" data-language="typescript">
 import { Component } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
@@ -630,8 +624,7 @@ class App {
   value = "# Example";
 }
 
-bootstrapApplication(App).catch(console.error);</textarea
-            >
+bootstrapApplication(App).catch(console.error);</textarea>
             <textarea id="example-solid" data-language="jsx">
 import MDview from "@byuwur/md.view/solid";
 import "@byuwur/md.view/style.css";
@@ -639,8 +632,7 @@ import "@byuwur/md.view/style.css";
 export default function App() {
   const value = "# Example";
   return <MDview value={value} />;
-}</textarea
-            >
+}</textarea>
             <textarea id="example-next" data-language="jsx">
 "use client";
 
@@ -651,8 +643,7 @@ import "@byuwur/md.view/style.css";
 export default function App() {
   const value = "# Example";
   return <MDview value={value} />;
-}</textarea
-            >
+}</textarea>
             <textarea id="example-astro" data-language="html">
 ---
 import { MDview } from "@byuwur/md.view/element";
@@ -663,8 +654,7 @@ import "@byuwur/md.view/style.css";
 &lt;script>
   import { defineElement } from "@byuwur/md.view/element";
   defineElement();
-&lt;/script></textarea
-            >
+&lt;/script></textarea>
           </template>
           <div class="code-box border">
             <div class="code-toolbar bg-body-tertiary ps-2 pe-3 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -2102,14 +2092,51 @@ import "@byuwur/md.view/style.css";
         }
 
         const PORTFOLIO_PATHS = [
-          "/en", "/es", "/ja", "/v1", "/v1/en", "/v1/es", "/v1/ja",
-          "/privacy", "/privacy/dotview", "/privacy/stream.html", "/privacy/stream.fgc", "/privacy/files.host",
-          "/cookies", "/cookies/dotview", "/cookies/stream.html", "/cookies/stream.fgc", "/cookies/files.host"
+          "/en",
+          "/es",
+          "/ja",
+          "/v1",
+          "/v1/en",
+          "/v1/es",
+          "/v1/ja",
+          "/privacy",
+          "/privacy/dotview",
+          "/privacy/stream.html",
+          "/privacy/stream.fgc",
+          "/privacy/files.host",
+          "/cookies",
+          "/cookies/dotview",
+          "/cookies/stream.html",
+          "/cookies/stream.fgc",
+          "/cookies/files.host"
         ];
         const STREAM_PATHS = [
-          "/main", "/controller", "/keyboard", "/popup", "/clock", "/timer", "/webcam", "/ticker", "/watermark",
-          "/lower-thirds", "/qr", "/reminder", "/badge", "/credits", "/schedule", "/sponsors", "/info", "/effects",
-          "/hud", "/timeline", "/randomizer", "/quotes", "/shortcuts", "/chat", "/counter", "/now-playing"
+          "/main",
+          "/controller",
+          "/keyboard",
+          "/popup",
+          "/clock",
+          "/timer",
+          "/webcam",
+          "/ticker",
+          "/watermark",
+          "/lower-thirds",
+          "/qr",
+          "/reminder",
+          "/badge",
+          "/credits",
+          "/schedule",
+          "/sponsors",
+          "/info",
+          "/effects",
+          "/hud",
+          "/timeline",
+          "/randomizer",
+          "/quotes",
+          "/shortcuts",
+          "/chat",
+          "/counter",
+          "/now-playing"
         ];
 
         function safeReferrer(value) {

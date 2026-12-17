@@ -517,7 +517,7 @@
    * @return {number} Closing run's start index, or -1 when no match exists.
    */
   const findClosingCodeRun = (text, start, length) => {
-    for (let index = text.indexOf("`", start); index !== -1; ) {
+    for (let index = text.indexOf("`", start); index !== -1;) {
       const run = markerRun(text, index);
       if (run === length) return index;
       index = text.indexOf("`", index + run);
@@ -809,7 +809,7 @@
       start = to;
       return to;
     };
-    for (let i = 0; i < text.length; ) {
+    for (let i = 0; i < text.length;) {
       const char = text[i];
       if (renderHTML && char === "<") {
         const raw = rawInline(text.slice(i), options.dialect);
@@ -1103,7 +1103,7 @@
         index = next - 1;
         continue;
       }
-      for (let i = 0; i < line.length; ) {
+      for (let i = 0; i < line.length;) {
         if (line[i] === "\\") {
           i += 2;
           continue;
@@ -1260,12 +1260,68 @@
 
   // HTML block types 1–5 end at a delimiter, even across blank lines. Types 6–7 end at a blank line.
   const BLOCK_TAGS = new Set([
-    "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup", "dd",
-    "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
-    "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe",
-    "legend", "li", "link", "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p",
-    "param", "search", "section", "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr",
-    "track", "ul"
+    "address",
+    "article",
+    "aside",
+    "base",
+    "basefont",
+    "blockquote",
+    "body",
+    "caption",
+    "center",
+    "col",
+    "colgroup",
+    "dd",
+    "details",
+    "dialog",
+    "dir",
+    "div",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "frame",
+    "frameset",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hr",
+    "html",
+    "iframe",
+    "legend",
+    "li",
+    "link",
+    "main",
+    "menu",
+    "menuitem",
+    "nav",
+    "noframes",
+    "ol",
+    "optgroup",
+    "option",
+    "p",
+    "param",
+    "search",
+    "section",
+    "summary",
+    "table",
+    "tbody",
+    "td",
+    "tfoot",
+    "th",
+    "thead",
+    "title",
+    "tr",
+    "track",
+    "ul"
   ]);
   const PARAGRAPH_TAGS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "pre"];
   const isBlank = (line) => /^[ \t]*$/.test(line);
@@ -1858,7 +1914,7 @@
     if (!options[RAW_SOURCE] && lines.some((line) => line.includes("<!--"))) lines = commentLines(lines, options);
     let loose = false;
     const disclosureParents = [];
-    for (let index = 0; index < lines.length; ) {
+    for (let index = 0; index < lines.length;) {
       const line = lines[index];
       // Skip blank lines.
       if (isBlank(line) || (!options[RAW_SOURCE] && /^ {0,3}\[\/\/\]:\s*#\s*(?:\(.*\)|".*"|'.*')\s*$/.test(line))) {
