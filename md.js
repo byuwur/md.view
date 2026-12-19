@@ -3,7 +3,7 @@
  * File: md.js
  * Desc: Contains the heart of MD.view.
  * Deps: none
- * Copyright (c) 2026 Andres Trujillo [Mateus] byUwUr
+ * Copyright (c) 2026 Andrés Trujillo [Mateus] @byUwUr
  * https://github.com/byuwur/md.view
  */
 

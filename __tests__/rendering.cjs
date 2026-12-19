@@ -2,7 +2,7 @@
  * File: __tests__/rendering.cjs
  * Desc: Bounded, offline checks for the public MD renderer contract.
  * Deps: node:assert/strict, node:fs, node:path, node:url, node:test, playwright.
- * Copyright (c) 2026 [Mateus] byUwUr
+ * Copyright (c) 2026 Andrés Trujillo [Mateus] @byUwUr
  */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
