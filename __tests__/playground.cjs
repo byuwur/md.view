@@ -96,11 +96,20 @@ test("MD playground loads, updates, and copies a starter", { timeout: 30000 }, a
   assert.equal(config.dialect, "gfm");
   assert.equal(config.baseURL, "");
   assert.equal(config.controlsPosition, "top");
+  assert.equal(config.unorderedListStyle, "auto");
   assert.equal(await page.locator("#latest-release").getAttribute("href"), "https://github.com/byuwur/md.view/releases/latest");
   assert.equal(await page.locator("#download-release").getAttribute("href"), "https://github.com/byuwur/md.view/releases/latest/download/md.view.zip");
   assert.equal(await page.locator("#download-minified").getAttribute("href"), "https://github.com/byuwur/md.view/releases/latest/download/md.view.minified.zip");
   const preview = page.frameLocator("#preview-frame").locator(".byMDdocument");
   await preview.locator(".byMDparagraph").first().waitFor();
+  const marker = preview.locator("ul > li:not(.byMDtask)").first();
+  for (const [name, symbol] of Object.entries({ star: "✦", diamond: "❖", arrow: "➢", check: "✓" })) {
+    await page.locator("#unorderedListStyle").selectOption(name);
+    assert.ok((await marker.evaluate((item) => getComputedStyle(item).listStyleType)).includes(symbol));
+    assert.equal(JSON.parse(await page.locator("#options-json").inputValue()).unorderedListStyle, name);
+  }
+  await page.locator("#reset-options").click();
+  assert.equal(await marker.evaluate((item) => getComputedStyle(item).listStyleType), "disc");
   const copy = preview.locator(".byVIEWcopy");
   // Keep keyboard focus in the host without scrolling the iframe away from the pointer.
   await page.locator("#latest-release").evaluate((link) => link.focus({ preventScroll: true }));

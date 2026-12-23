@@ -1213,6 +1213,7 @@ import "@byuwur/md.view/style.css";
           controlsSize: "regular",
           controlsPosition: "top",
           dialect: "gfm",
+          unorderedListStyle: "auto",
           baseURL: "",
           linkTarget: "_blank",
           headingIdPrefix: ""
@@ -1235,7 +1236,7 @@ import "@byuwur/md.view/style.css";
 
         // prettier-ignore
         const SAMPLES = {
-          showcase: {"name": "Default showcase", "source": "# A little Markdown. A real document.\n\nWrite something useful. Let **MD.view** handle the rendering.\n\n## Start small\n\nNo packages to install. No build step to configure.\n\n~~~js\nbyMDviewer(container, \"# Hello **world**\");\n~~~\n\n## Make yourself at home\n\n- [x] Edit this Markdown\n- [x] Try the options on the left\n- [ ] Drop the viewer into your website\n\n| You bring | The viewer brings |\n| :--- | :--- |\n| Plain Markdown | A readable document |\n| Your website | Light & dark themes |\n| A few lines of JS | No framework required |\n\n> Simple is complicated enough.\n\n[Read the docs](https://github.com/byuwur/md.view#readme) = [Back to the start](#a-little-markdown-a-real-document)\n"},
+          showcase: {"name": "Default showcase", "source": "# A little Markdown. A real document.\n\nWrite something useful. Let **MD.view** handle the rendering.\n\n## Start small\n\n- No packages to install\n- No build step to configure\n\n~~~js\nbyMDviewer(container, \"# Hello **world**\");\n~~~\n\n## Make yourself at home\n\n- [x] Edit this Markdown\n- [x] Try the options on the left\n- [ ] Drop the viewer into your website\n\n| You bring | The viewer brings |\n| :--- | :--- |\n| Plain Markdown | A readable document |\n| Your website | Light & dark themes |\n| A few lines of JS | No framework required |\n\n> Simple is complicated enough.\n\n[Read the docs](https://github.com/byuwur/md.view#readme) = [Back to the start](#a-little-markdown-a-real-document)\n"},
           headings: {"name": "Headings & anchors", "source": "# Your document\n\n[Jump to installation](#installation)\n\n## Installation\n\nHeadings get automatic IDs.\n\n### A smaller heading\n\n## Installation\n\nRepeated headings get unique IDs: installation-1.\n\n[Jump to the second one](#installation-1)"},
           formatting: {"name": "Inline formatting", "source": "# A few well-chosen words\n\n**Bold**, *italic*, ***both***, and ~~a change of plan~~.\n\nA little `inline code` goes a long way."},
           code: {"name": "Code blocks", "source": "# Code, as written\n\nInline: `const ready = true;`\n\n~~~javascript\nconst container = document.getElementById(\"document\");\nbyMDviewer(container, \"# Hello **world**\");\n~~~\n\nFenced blocks use CODE.view for syntax highlighting. Inline code stays simple.\n\n~~~html\n\u003c!-- Comments inside code stay visible. -->\n\u003cdiv>Raw code stays code.\u003c/div>\n~~~"},
@@ -1310,6 +1311,24 @@ import "@byuwur/md.view/style.css";
             "beforeend",
             dedent(/* HTML */ `
               <div class="mt-3">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <label for="unorderedListStyle" class="form-label mb-0">Unordered list markers</label>
+                  <button class="btn btn-link btn-sm p-1 font-monospace text-decoration-none fw-semibold" type="button" data-example="lists" aria-label="Show list example">
+                    Try
+                    <i class="fa-solid fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <select id="unorderedListStyle" name="unorderedListStyle" class="form-select mb-3">
+                  <option value="auto">Automatic by depth</option>
+                  <option value="none">None</option>
+                  <option value="disc">● Disc</option>
+                  <option value="circle">○ Circle</option>
+                  <option value="square">■ Square</option>
+                  <option value="star">✦ Star</option>
+                  <option value="diamond">❖ Diamond</option>
+                  <option value="arrow">➢ Arrow</option>
+                  <option value="check">✓ Check</option>
+                </select>
                 <label for="headingIdPrefix" class="form-label">Heading ID prefix</label>
                 <input id="headingIdPrefix" name="headingIdPrefix" class="form-control mb-3" type="text" placeholder="guide-" />
                 <fieldset id="linkTarget" class="mb-3">
