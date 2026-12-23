@@ -55,7 +55,7 @@
         font-weight: 600;
       }
       #results > details {
-        border-top: 1px solid GrayText;
+        border-top: 0.0625rem solid GrayText;
         padding: 0.4rem 0;
       }
       #results > details > summary {
@@ -71,9 +71,9 @@
         --rule: color-mix(in srgb, CanvasText 28%, Canvas);
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1px;
+        gap: 0.0625rem;
         margin: 0.65rem 0;
-        border: 1px solid var(--rule);
+        border: 0.0625rem solid var(--rule);
         background: var(--rule);
       }
       .comparison > figure {
@@ -221,7 +221,8 @@
       // Browsers restrict file:// fetches to sibling JSON. Directly opened copies use the published corpora.
       async function loadExamples(gfm) {
         const online = location.protocol === "file:";
-        const url = online ? (gfm ? GITHUB : COMMON_MARK + "spec.json") : gfm ? "./gfm-0.29.json" : "./commonmark-0.31.2.json";
+        let url = gfm ? "./gfm-0.29.json" : "./commonmark-0.31.2.json";
+        if (online) url = gfm ? GITHUB : COMMON_MARK + "spec.json";
         const response = await fetch(url);
         if (!response.ok) throw new Error(`HTTP ${response.status} loading the specification.`);
         if (!online || !gfm) return response.json();
