@@ -48,6 +48,19 @@
   };
 
   // ===== APPEARANCE =====
+  const BULLET_SYMBOLS = { star: "✦", diamond: "❖", "cross-diamond": "❖", arrow: "➢", "pointing-arrow": "➢", check: "✓", tick: "✓", checkmark: "✓" };
+  /** Resolve unorderedListStyle to a CSS marker. Return an empty string for native nesting. */
+  const bulletStyle = (value = "auto") => {
+    let name = "";
+    if (typeof value === "string") name = value.trim().toLowerCase().replace(/\s+/g, "-");
+    if (name === "auto") return "";
+    if (["disc", "circle", "square", "none"].includes(name)) return name;
+    let symbol = name;
+    if (Object.hasOwn(BULLET_SYMBOLS, name)) symbol = BULLET_SYMBOLS[name];
+    if (/^[\p{S}\p{P}]$/u.test(symbol)) return `"${CSS.escape(symbol)}\u2009"`;
+    throw new RangeError("unorderedListStyle must be auto, disc, circle, square, none, star, diamond, arrow, check, tick or a single symbol.");
+  };
+
   const EXTRA_PALETTES = new Set([
     "dracula",
     "darcula",
@@ -2147,6 +2160,7 @@
    * @param {boolean} [options.withLinks=true]
    * @param {boolean} [options.withImages=true]
    * @param {boolean} [options.withTables=true]
+   * @param {string} [options.unorderedListStyle="auto"] - Native bullets by depth, disc, circle, square, none, star, diamond, arrow, check, tick or a single symbol.
    * @param {boolean} [options.withTasks=true]
    * @param {boolean} [options.withStrikethrough=true]
    * @param {boolean} [options.codeHighlighting=true] - Highlights fences when CODE.view is loaded.
@@ -2230,6 +2244,7 @@
     if (typeof options.headingIdPrefix !== "string") throw new TypeError("headingIdPrefix must be a string.");
     const content = document.createElement("div");
     content.className = "byMDcontent";
+    content.style.setProperty("--_md-bullet", bulletStyle(options.unorderedListStyle));
     let headingScroll;
     content.addEventListener("click", (event) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -2366,6 +2381,7 @@
       setOptions(changes) {
         if (content.parentNode !== element) return;
         if ("headingIdPrefix" in changes && typeof changes.headingIdPrefix !== "string") throw new TypeError("headingIdPrefix must be a string.");
+        const bullet = "unorderedListStyle" in changes ? bulletStyle(changes.unorderedListStyle) : null;
         const redraw = [
           "baseURL",
           "dialect",
@@ -2383,6 +2399,7 @@
           "linkTarget"
         ].some((key) => key in changes && changes[key] !== options[key]);
         updateControls(options, changes);
+        if (bullet !== null) content.style.setProperty("--_md-bullet", bullet);
         if (redraw && normalized !== undefined) renderContent();
       }
     };

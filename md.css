@@ -48,6 +48,7 @@
   border-radius: var(--by-view-radius, 0.75rem);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   font-size: 1rem;
+  line-height: var(--by-view-line-height, normal);
   word-wrap: break-word;
   padding: 0 1rem 1.5rem;
   min-height: 4rem;
@@ -138,6 +139,7 @@
 }
 .byMDcodeBlock {
   color: var(--by-md-text);
+  font-size: inherit;
   margin: 0 0 1em;
   padding: 1rem;
   overflow: auto;
@@ -184,9 +186,17 @@
 .byMDblockquote > :last-child {
   margin-bottom: 0;
 }
-.byMDlist {
+.byMDcontent .byMDlist {
   margin: 0 0 1em;
   padding-inline-start: 2rem;
+  list-style: revert;
+}
+.byMDcontent ul.byMDlist {
+  list-style-type: var(--_md-bullet, revert);
+}
+.byMDlistItem:not(.byMDtask) {
+  display: list-item;
+  list-style: inherit;
 }
 .byMDlist .byMDlist {
   margin-top: 0.25em;
@@ -300,6 +310,7 @@
   margin: 1.5em 0;
   padding: 0;
   border: 0;
+  opacity: 1;
   background: var(--by-md-border);
 }
 .byMDdocument del {

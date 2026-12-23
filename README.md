@@ -356,6 +356,7 @@ Pass options as the third argument, such as `byMDviewer(target, markdown, { brea
 | `withLinks`         | `true`              | Render links, autolinks, bare URLs, and email addresses.                                                                            |
 | `withImages`        | `true`              | Render supported images.                                                                                                            |
 | `withTables`        | `true`              | Render GFM-style tables.                                                                                                            |
+| `unorderedListStyle` | `"auto"`           | Choose bullets for all unordered lists in this viewer. Numbering and task checkboxes stay unchanged.                                |
 | `withTasks`         | `true`              | Render task checkboxes.                                                                                                             |
 | `withStrikethrough` | `true`              | Render `~~strikethrough~~`.                                                                                                         |
 | `codeHighlighting`  | `true`              | Highlight fenced code when CODE.view is loaded; `false` keeps plain code.                                                           |
@@ -390,6 +391,10 @@ The playground disables header-only settings while Viewer header is off, preserv
 Use `toolbar: false` to hide the header, or disable `credits`, `themeToggle`, `fontSizeControls`, and `copyButton` individually.
 
 Controls use monospace by default; override `--by-view-controls-font` to change it.
+
+Use `viewer.setOptions({ unorderedListStyle: "check" })` to change bullets without rebuilding the document. Choose `"star"` (✦), `"diamond"` (❖), `"arrow"` (➢) or `"check"` (✓). The aliases `"tick"` and `"checkmark"` also give ✓. For ❖ and ➢, you can also use `"cross diamond"` and `"pointing arrow"` with spaces or hyphens.
+
+Use `"disc"`, `"circle"`, `"square"`, `"none"` or a single Unicode symbol or punctuation mark for other styles. Use `"auto"` to restore the browser's nested markers.
 
 ### Supported Markdown
 

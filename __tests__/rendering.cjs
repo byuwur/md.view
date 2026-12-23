@@ -47,6 +47,62 @@ test("MD library", { timeout: 30000 }, async (t) => {
     assert.match(await page.locator(".byMDcontent pre").textContent(), /const n = 1;/);
   });
 
+  await t.test("list markers survive host resets and change only in the selected viewer", async (t) => {
+    const reset = await page.addStyleTag({ content: "ul, ol, li { list-style: none; padding: 0 } li { display: block }" });
+    t.after(() => reset.evaluate((node) => node.remove()));
+    const result = await page.evaluate(() => {
+      const other = document.body.appendChild(document.createElement("div"));
+      byMDviewer(other, "- independent", { unorderedListStyle: "square" });
+      const view = byMDviewer(root, "- first\n  - nested\n- [x] done\n\n4. fourth");
+      const first = root.querySelector("li");
+      const markers = () => [...root.querySelectorAll("li")].map((item) => getComputedStyle(item).listStyleType);
+      const initial = markers();
+      view.setOptions({ unorderedListStyle: "check" });
+      const checks = markers();
+      view.setOptions({ unorderedListStyle: "none" });
+      const hidden = markers();
+      view.setOptions({ unorderedListStyle: "auto" });
+      const independent = getComputedStyle(other.querySelector("li")).listStyleType;
+      other.remove();
+      return {
+        initial, checks, hidden, restored: markers(), independent,
+        same: first === root.querySelector("li"),
+        display: getComputedStyle(first).display,
+        start: root.querySelector("ol").start
+      };
+    });
+    assert.deepEqual(result.initial, ["disc", "circle", "none", "decimal"]);
+    assert.match(result.checks[0], /✓/);
+    assert.equal(result.checks[1], result.checks[0]);
+    assert.deepEqual(result.checks.slice(2), ["none", "decimal"]);
+    assert.deepEqual(result.hidden, ["none", "none", "none", "decimal"]);
+    assert.deepEqual(result.restored, result.initial);
+    assert.equal(result.independent, "square");
+    assert.equal(result.same, true);
+    assert.equal(result.display, "list-item");
+    assert.equal(result.start, 4);
+    await assert.rejects(page.evaluate(() => byMDviewer(root, "invalid", { unorderedListStyle: "url(bullet)" })), /unorderedListStyle/);
+    assert.equal(await page.locator(".byMDtaskCheckbox").isChecked(), true);
+  });
+
+  await t.test("named bullets and their aliases render like literal symbols", async () => {
+    const names = { star: "✦", diamond: "❖", "cross diamond": "❖", "cross-diamond": "❖", arrow: "➢", "pointing arrow": "➢", "pointing-arrow": "➢", check: "✓", tick: "✓", checkmark: "✓" };
+    const styles = await page.evaluate((names) => {
+      const view = byMDviewer(root, "- item", { unorderedListStyle: "tick" });
+      const marker = () => getComputedStyle(root.querySelector("li")).listStyleType;
+      const initial = marker();
+      const rendered = {};
+      for (const unorderedListStyle of [...Object.keys(names), ...Object.values(names), "★"]) {
+        view.setOptions({ unorderedListStyle });
+        rendered[unorderedListStyle] = marker();
+      }
+      return { initial, rendered };
+    }, names);
+    assert.match(styles.initial, /✓/);
+    for (const [name, symbol] of Object.entries(names)) assert.equal(styles.rendered[name], styles.rendered[symbol], name);
+    assert.match(styles.rendered["★"], /★/);
+  });
+
   await t.test("code language labels follow the fence and can be switched independently of highlighting", async () => {
     const source = ["```JavaScript extra", "run();", "```", "", "~~~~custom-lang", "two", "~~~~", "", "```", "three", "```", "", "    four"].join("\n");
     const result = await page.evaluate((source) => {

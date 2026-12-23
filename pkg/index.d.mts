@@ -105,6 +105,8 @@ export interface Options {
   withImages?: boolean;
   /** @default true */
   withTables?: boolean;
+  /** Native bullets by depth, a named marker, or one Unicode symbol or punctuation mark. @default "auto" */
+  unorderedListStyle?: "auto" | "disc" | "circle" | "square" | "none" | "star" | "diamond" | "cross-diamond" | "arrow" | "pointing-arrow" | "check" | "tick" | "checkmark" | (string & {});
   /** @default true */
   withTasks?: boolean;
   /** @default true */
