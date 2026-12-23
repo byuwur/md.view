@@ -39,6 +39,7 @@
 
   const HEADING_IDS = Symbol("headingIds");
 
+  /** Create a detached element with optional classes and plain text. */
   const node = (tag, className = "", text) => {
     const element = document.createElement(tag);
     element.className = className;
@@ -94,6 +95,7 @@
     "sepia"
   ]);
   const warnedPalettes = new Set();
+  /** Warn once per optional palette missing its stylesheet in the target document. */
   const warnMissingThemes = (element, palette = element.dataset.theme) => {
     if (!EXTRA_PALETTES.has(palette) || warnedPalettes.has(palette)) return;
     const document = element.ownerDocument;
@@ -102,6 +104,7 @@
     console.warn(`${COMPONENT_NAME}: Palette "${palette}" requires ${THEME_FILE}.themes.css. Import it after ${THEME_FILE}.css. https://${THEME_FILE}.byuwur.co/`);
   };
 
+  /** Read the explicit mode first. A palette without a mode defaults to light. */
   const getLocalTheme = (target) => {
     if (["light", "dark"].includes(target.dataset.theme)) return target.dataset.theme;
     if (target.classList.contains("dark")) return "dark";
@@ -109,6 +112,7 @@
     return target.dataset.theme ? "light" : null;
   };
 
+  /** Switch the instance mode without replacing its named palette unless one is supplied. */
   const setLocalTheme = (element, mode, palette) => {
     element.classList.toggle("light", mode === "light");
     element.classList.toggle("dark", mode === "dark");
@@ -116,19 +120,29 @@
     else if (["light", "dark"].includes(element.dataset.theme)) element.dataset.theme = mode;
   };
 
-  // Explicit appearance options override markup; omitted values preserve the container's state.
+  /**
+   * Validate appearance before changing the container's theme or palette.
+   * Return a font size limited to 0.5rem to 3rem, or an empty string to keep the current size.
+   * @throws {RangeError} If a supplied theme, palette or font size is invalid.
+   */
   const applyAppearance = (element, options) => {
     const { theme, palette, fontSize } = options;
     if (theme != null && !["light", "dark"].includes(theme)) throw new RangeError("Theme must be light or dark.");
     if (palette != null && (typeof palette !== "string" || !/^[a-z][\w-]*$/i.test(palette) || ["light", "dark"].includes(palette))) throw new RangeError("Palette must be a CSS theme name; use theme for light or dark.");
     warnMissingThemes(element, palette ?? element.dataset.theme);
-    const size = typeof fontSize === "number" ? `${Math.max(0.5, Math.min(3, fontSize))}rem` : typeof fontSize === "string" ? `clamp(0.5rem, ${fontSize}, 3rem)` : "";
-    if (fontSize != null && (typeof fontSize === "number" ? !Number.isFinite(fontSize) : typeof fontSize !== "string" || !CSS.supports("font-size", size))) throw new RangeError("Font size must be a finite multiplier or a CSS size.");
+    let size = "";
+    if (Number.isFinite(fontSize)) size = `${Math.max(0.5, Math.min(3, fontSize))}rem`;
+    if (typeof fontSize === "string") {
+      const cssSize = `clamp(0.5rem, ${fontSize}, 3rem)`;
+      if (CSS.supports("font-size", cssSize)) size = cssSize;
+    }
+    if (fontSize != null && !size) throw new RangeError("Font size must be a finite multiplier or a CSS size.");
     // Keep palette identity in data-theme while light/dark classes select its mode.
     if (theme != null || palette != null) setLocalTheme(element, theme ?? getLocalTheme(element) ?? "light", palette);
     return size;
   };
 
+  /** Carry the current text size and its reset value across renders unless fontSize overrides both. */
   const applyContentAppearance = (element, options, content) => {
     const size = applyAppearance(element, options);
     const previous = element.querySelector(CONTENT_SELECTOR);
@@ -136,6 +150,7 @@
     content.dataset.byViewDefaultFontSize = size || previous?.dataset.byViewDefaultFontSize || "";
   };
 
+  /** Update motion classes and return whether this render should animate its entrance. */
   const syncMotion = (element, { animations = true, appearAnimation = false }) => {
     const appear = animations && appearAnimation;
     element.classList.toggle("byVIEWmotion", animations);
@@ -145,6 +160,7 @@
 
   // ===== CONTROLS =====
   // Mirrored across the family so each viewer can run without a shared runtime.
+  /** Build the theme button. Its owner binds events and synchronizes the current mode. */
   const createThemeButton = () => {
     const button = node("button", "byVIEWthemeToggle");
     button.type = "button";
@@ -258,8 +274,9 @@
   const COPY_TITLE = "Copy text (Shift+click for Markdown)";
   let copyShiftPressed = false;
 
+  /** Keep the visible copy action and accessible label in sync with the Shift modifier. */
   const showCopyAction = (button, active) => {
-    const caption = active ? (copyShiftPressed ? COPY_SHIFT_TEXT : COPY_HOVER_TEXT) : "Copy";
+    const caption = active && copyShiftPressed ? COPY_SHIFT_TEXT : COPY_HOVER_TEXT;
     delete button.dataset.state;
     // WebKit cancels a pointer click if focus replaces the pressed text node.
     const text = button.lastElementChild.firstChild;
@@ -269,6 +286,7 @@
     button.setAttribute("aria-label", active && copyShiftPressed ? COPY_SHIFT_TEXT : COPY_TITLE);
   };
 
+  /** Refresh active copy buttons when the modifier changes or the window loses focus. */
   const syncCopyShift = (event) => {
     if (event.type !== "blur" && event.key !== "Shift") return;
     const pressed = !!event.shiftKey;
@@ -277,7 +295,7 @@
     for (const button of document.querySelectorAll(`.${DOCUMENT_CLASS} > .byVIEWtoolbar .byVIEWcopy:is(:hover, :focus-visible)`)) showCopyAction(button, true);
   };
 
-  // A hovered preview can receive pointer events while its host page still has keyboard focus.
+  /** Track Shift in the host page while a pointer hovers an unfocused preview. */
   const listenForCopyShift = (event) => {
     const method = event?.type === "pagehide" ? "removeEventListener" : "addEventListener";
     for (let frame = window; frame; frame = frame.frameElement?.ownerDocument.defaultView) {
@@ -2063,7 +2081,10 @@
     if (typeof input === "string") return /^(?:https?:\/\/|\.{1,2}\/|\/(?![/*]))[^\s]+$/i.test(input) ? input : undefined;
     if (input && Object.hasOwn(input, "url") && typeof input.url === "string" && Object.keys(input).length === 1) return input.url.trim() || undefined;
   };
-  // Count the actual response bytes, including when compression or missing headers hide the size.
+  /**
+   * Decode a response as UTF-8 and enforce limitMiB on the bytes read.
+   * Compressed or missing headers cannot establish the decoded body size.
+   */
   const readSource = async (response, limitMiB) => {
     if (!response.ok) {
       response.body?.cancel().catch(() => {});
