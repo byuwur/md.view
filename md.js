@@ -746,7 +746,15 @@
 
   const INLINE_TAGS = new Set(["kbd", "sub", "sup", "b", "strong", "i", "em", "ins", "del", "s", "mark", "code", "a", "p", "div", "pre", "table", "thead", "tbody", "tr", "th", "td", "blockquote"]);
   const IMAGE_SIZES = ["original", "xs", "small", "regular", "large", "xl"];
-  const ATTRIBUTE_TAGS = ["a", "img", "p", "div", "pre", "th", "td"];
+  const HTML_ATTRIBUTES = {
+    a: ["href", "title"],
+    img: ["src", "alt", "title", "width", "height"],
+    pre: ["language"],
+    p: ["align"],
+    div: ["align"],
+    th: ["align"],
+    td: ["align"]
+  };
 
   /** Accept only README formatting elements and their supported attributes. */
   const readInlineHTML = (source, withImages, withLinks) => {
@@ -760,10 +768,10 @@
     if (br) return { length: br[0].length, type: "br" };
     // An attribute must be separated from its tag by whitespace.
     const name = /^<([a-z]+)(?=[ \t\n])/i.exec(source)?.[1].toLowerCase();
-    if (!ATTRIBUTE_TAGS.includes(name) || (name === "img" && !withImages) || (name === "a" && !withLinks)) return null;
+    if (!Object.hasOwn(HTML_ATTRIBUTES, name) || (name === "img" && !withImages) || (name === "a" && !withLinks)) return null;
     // Read one attribute at the current offset, keeping the value from its double-quoted, single-quoted or unquoted capture.
     const ATTRIBUTE = /[ \t\n]+([a-z]+)[ \t\n]*=[ \t\n]*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))/iy;
-    const allowed = name === "img" ? ["src", "alt", "title", "width", "height"] : name === "a" ? ["href", "title"] : name === "pre" ? ["language"] : ["align"];
+    const allowed = HTML_ATTRIBUTES[name];
     const attrs = Object.create(null);
     let end = name.length + 1;
     for (;;) {
@@ -965,6 +973,9 @@
         if (value) {
           // Autolink labels keep their literal spelling.
           const prefix = value.slice(0, 7).toLowerCase();
+          let destination = value;
+          if (email && !prefix.startsWith("mailto:") && !prefix.startsWith("xmpp:")) destination = `mailto:${value}`;
+          if (!email && prefix.startsWith("www.")) destination = `http://${value}`;
           literal(i);
           tokens.push({
             type: "link",
@@ -972,7 +983,7 @@
             to: i + value.length,
             bodyFrom: i,
             bodyTo: i + value.length,
-            url: email ? (prefix.startsWith("mailto:") || prefix.startsWith("xmpp:") ? value : `mailto:${value}`) : prefix.startsWith("www.") ? `http://${value}` : value,
+            url: destination,
             auto: true,
             text: value
           });
@@ -1050,7 +1061,8 @@
         }
         const bodyFrom = marker.to,
           bodyTo = token.to - remaining;
-        const type = char === "~" ? "del" : count === 2 ? "strong" : "em";
+        let type = count === 2 ? "strong" : "em";
+        if (char === "~") type = "del";
         const wrapper = { type, from: bodyFrom - count, to: bodyTo + count, bodyFrom, bodyTo, children };
         if (type === "em" && children.length === 1 && children[0].type === "strong" && children[0].from === bodyFrom && children[0].to === bodyTo) {
           Object.assign(wrapper, { type: "strongEm", children: children[0].children, bodyFrom: bodyFrom + 2, bodyTo: bodyTo - 2 });
