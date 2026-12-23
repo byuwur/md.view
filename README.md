@@ -366,7 +366,7 @@ Pass options as the third argument, such as `byMDviewer(target, markdown, { brea
 | `breaks`            | `false`             | Convert paragraph line breaks to `<br>`.                                                                                            |
 | `headingIdPrefix`   | `""`                | Prefix for heading IDs and matching local Markdown links. Use a different prefix for each document sharing a page.                  |
 | `linkTarget`        | `"_blank"`          | Link target; `false` omits it. Same-document anchors stay in this tab.                                                              |
-| `animations`        | `true`              | Animate controls, disclosures and theme backgrounds. Overrides the system motion preference.                                        |
+| `animations`        | `true`              | Animate controls, disclosures and theme switches. Overrides the system motion preference.                                           |
 | `appearAnimation`   | `false`             | Fade the viewer in on each render when `animations` is enabled. Initial rendering remains immediate by default.                     |
 | `toolbar`           | `true`              | Show the viewer header; secondary tools are configured separately.                                                                  |
 | `credits`           | `true`              | Show attribution in the header.                                                                                                     |
